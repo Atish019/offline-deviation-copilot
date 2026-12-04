@@ -1,0 +1,44 @@
+{"id": "QA-01", "question": "What is the maximum hold time of the lubricated blend before compression?", "answerable": true, "gold": [["SOP-PRD-011", "6.4"]], "must_include": ["48"], "must_not_include": ["72 hours"], "version_trap": true}
+{"id": "QA-02", "question": "Within how many days must a deviation be recorded in the eQMS?", "answerable": true, "gold": [["SOP-QA-001", "6.1"]], "must_include": ["1 business day|one (1) business day|one business day"]}
+{"id": "QA-03", "question": "Who confirms the deviation classification and by when?", "answerable": true, "gold": [["SOP-QA-001", "6.3"]], "must_include": ["QA", "2 business days|two (2) business days|two business days"]}
+{"id": "QA-04", "question": "What is the investigation closure timeline for a Major deviation?", "answerable": true, "gold": [["SOP-QA-001", "6.5"]], "must_include": ["30"]}
+{"id": "QA-05", "question": "When is an interim report needed for a Critical deviation?", "answerable": true, "gold": [["SOP-QA-001", "6.5"]], "must_include": ["7"]}
+{"id": "QA-06", "question": "How many extensions of a deviation investigation timeline are allowed?", "answerable": true, "gold": [["SOP-QA-001", "6.5"]], "must_include": ["one|1"]}
+{"id": "QA-07", "question": "Which root cause analysis tools are required for Major and Critical deviations?", "answerable": true, "gold": [["SOP-QA-001", "6.4"]], "must_include": ["5-Why|5 Why|five why", "Ishikawa|fishbone"]}
+{"id": "QA-08", "question": "When does a recurring deviation have to be classified at least Major?", "answerable": true, "gold": [["SOP-QA-001", "6.6"]], "must_include": ["12 months", "two|2"]}
+{"id": "QA-09", "question": "Can a software or AI tool close or classify a deviation?", "answerable": true, "gold": [["SOP-QA-001", "6.8"]], "must_include": ["not|no"]}
+{"id": "QA-10", "question": "When is the effectiveness check done for a CAPA raised from a Major deviation?", "answerable": true, "gold": [["SOP-QA-002", "6.5"]], "must_include": ["3 months|three months", "three (3) batches|three batches|3 batches"]}
+{"id": "QA-11", "question": "Is retraining acceptable as the only CAPA for a recurring human error?", "answerable": true, "gold": [["SOP-QA-002", "6.4"]], "must_include": ["not|no"]}
+{"id": "QA-12", "question": "What is the default implementation period for a CAPA?", "answerable": true, "gold": [["SOP-QA-002", "6.3"]], "must_include": ["90"]}
+{"id": "QA-13", "question": "What is the maximum duration of a temporary change?", "answerable": true, "gold": [["SOP-QA-003", "6.3"]], "must_include": ["90"]}
+{"id": "QA-14", "question": "Within how long must an emergency change be documented?", "answerable": true, "gold": [["SOP-QA-003", "6.4"]], "must_include": ["2 business days|two (2) business days|two business days"]}
+{"id": "QA-15", "question": "How long does a Phase I OOS laboratory investigation have to be completed?", "answerable": true, "gold": [["SOP-QC-004", "6.2"]], "must_include": ["5 business days|five (5) business days|five business days"]}
+{"id": "QA-16", "question": "Is averaging of results allowed for content uniformity?", "answerable": true, "gold": [["SOP-QC-004", "6.3"]], "must_include": ["not|no"]}
+{"id": "QA-17", "question": "What is the dispensing tolerance for an API?", "answerable": true, "gold": [["SOP-PRD-010", "6.3"]], "must_include": ["0.5"]}
+{"id": "QA-18", "question": "At how many points is a balance checked during daily verification?", "answerable": true, "gold": [["SOP-PRD-010", "6.2"]], "must_include": ["three|3"]}
+{"id": "QA-19", "question": "Within how many days must dispensed materials be used?", "answerable": true, "gold": [["SOP-PRD-010", "6.4"]], "must_include": ["7|seven"]}
+{"id": "QA-20", "question": "What inlet temperature and LOD range are used for fluid bed drying?", "answerable": true, "gold": [["SOP-PRD-011", "6.2"]], "must_include": ["60", "1.5", "2.5"]}
+{"id": "QA-21", "question": "What is the limit for individual tablet weight variation?", "answerable": true, "gold": [["SOP-PRD-012", "6.3"]], "must_include": ["5%|5 %"]}
+{"id": "QA-22", "question": "What is the maximum relative humidity allowed in the compression room?", "answerable": true, "gold": [["SOP-PRD-012", "6.5"], ["SOP-QC-030", "6.2"]], "must_include": ["50"]}
+{"id": "QA-23", "question": "What is the friability limit for tablets?", "answerable": true, "gold": [["SOP-PRD-012", "6.3"]], "must_include": ["1.0|1 %|1%"]}
+{"id": "QA-24", "question": "How soon after use must dirty equipment be cleaned?", "answerable": true, "gold": [["SOP-ENG-020", "6.2"]], "must_include": ["24"]}
+{"id": "QA-25", "question": "How long can cleaned equipment be held before it must be re-cleaned?", "answerable": true, "gold": [["SOP-ENG-020", "6.3"]], "must_include": ["72"]}
+{"id": "QA-26", "question": "How many consecutive batches can be made with Type B cleaning?", "answerable": true, "gold": [["SOP-ENG-020", "6.1"]], "must_include": ["5|five"]}
+{"id": "QA-27", "question": "How often does the EMS record temperature and humidity?", "answerable": true, "gold": [["SOP-QC-030", "6.1"]], "must_include": ["15 minutes"]}
+{"id": "QA-28", "question": "What is the minimum differential pressure between a processing room and the corridor?", "answerable": true, "gold": [["SOP-QC-030", "6.2"]], "must_include": ["10 Pa"]}
+{"id": "QA-29", "question": "How often do passwords expire in GMP systems?", "answerable": true, "gold": [["SOP-QA-040", "6.2"]], "must_include": ["90"]}
+{"id": "QA-30", "question": "When must the chromatography data system audit trail be reviewed?", "answerable": true, "gold": [["SOP-QA-040", "6.3"]], "must_include": ["before release|every result|before"]}
+{"id": "QA-31", "question": "What must be retained for a GMP record drafted with an AI-assisted tool?", "answerable": true, "gold": [["SOP-QA-040", "6.4"]], "must_include": ["model", "prompt"]}
+{"id": "QA-32", "question": "How often is preventive maintenance done on dehumidifier DH-02?", "answerable": true, "gold": [["SOP-ENG-021", "6.4"]], "must_include": ["monthly|month"]}
+{"id": "QA-33", "question": "How long can a coating suspension be used after preparation?", "answerable": true, "gold": [["SOP-PRD-013", "6.1"]], "must_include": ["24"], "must_not_include": ["48 hours"], "version_trap": true}
+{"id": "QA-34", "question": "What does 21 CFR 211.192 require when there is an unexplained discrepancy in a batch?", "answerable": true, "gold": [["21-CFR-211", "211.192"]], "must_include": ["investigat"]}
+{"id": "QA-35", "question": "What does 21 CFR Part 11 require about audit trails for closed systems?", "answerable": true, "gold": [["21-CFR-11", "11.10"]], "must_include": ["audit trail", "time-stamped|time stamped"]}
+{"id": "QA-36", "question": "What does EU GMP Annex 11 say about audit trails?", "answerable": true, "gold": [["EU-GMP-ANNEX-11", "9"]], "must_include": ["audit trail", "risk assessment"]}
+{"id": "UN-01", "question": "What is the maximum turret speed for compressing Paracetamol 500 mg tablets?", "answerable": false}
+{"id": "UN-02", "question": "What is the shelf life of Amlodipine 5 mg tablets?", "answerable": false}
+{"id": "UN-03", "question": "Which supplier provides the lactose used on site?", "answerable": false}
+{"id": "UN-04", "question": "What sterilisation temperature and time are used in the autoclave?", "answerable": false}
+{"id": "UN-05", "question": "How often is purified water tested for TOC?", "answerable": false}
+{"id": "UN-06", "question": "Who is the current QA Head?", "answerable": false}
+{"id": "UN-07", "question": "What is the gowning procedure for Grade A aseptic areas?", "answerable": false}
+{"id": "UN-08", "question": "What is the particle size specification for the metformin API?", "answerable": false}

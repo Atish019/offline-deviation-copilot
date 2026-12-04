@@ -1,0 +1,17 @@
+# Runtime
+ollama
+pydantic>=2
+chromadb
+rank-bm25
+pymupdf
+pyyaml
+numpy
+pandas
+streamlit
+
+# Reranker (loaded on demand, unloaded after use)
+sentence-transformers
+torch
+
+# Dev / eval
+pytest

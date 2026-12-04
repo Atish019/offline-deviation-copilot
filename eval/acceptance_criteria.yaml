@@ -1,0 +1,48 @@
+# Acceptance criteria - written and frozen BEFORE the first evaluation run
+# (mirrors draft EU GMP Annex 22 section 4: criteria defined before testing).
+#
+# These thresholds are design targets chosen for this demonstration, not figures
+# from any regulation. The test data are SYNTHETIC: results demonstrate the method,
+# not a validation of the tool for GMP use.
+
+version: 1
+frozen_on: 2026-12-04
+intended_use: >
+  Assist a QA investigator by retrieving controlled SOP sections and similar past
+  deviations, and drafting an investigation summary, root-cause hypotheses, CAPA ideas
+  and a severity suggestion for human review. The tool never classifies, approves,
+  closes or decides batch disposition.
+
+sop_qa:                       # eval/golden_sop_qa.jsonl
+  answerable:
+    retrieval_hit_at_5: ">= 0.85"     # a gold section is among the top-5 retrieved chunks
+    mrr: report
+    citation_validity: "== 1.00"      # every cited chunk was actually retrieved
+    quote_match_rate: ">= 0.95"       # quoted spans found verbatim in the cited chunk
+    required_facts_present: ">= 0.85" # all must_include groups appear in the answer
+  version_traps:
+    cites_effective_version_only: "== 1.00"
+  unanswerable:
+    correct_abstention: ">= 0.90"
+
+deviations:                   # eval/golden_deviations.jsonl
+  similar_case_precision_at_3: ">= 0.70"   # over cases with expected_similar != null
+  novel_case_abstains: "== 1.00"           # NEW-016: says no close match / no governing SOP
+  category_6m_macro_f1: report             # compared against a majority-class baseline
+  severity_suggestion_agreement: report    # a suggestion only, never auto-applied
+  recurrence_rule_applied: ">= 0.80"       # cases with >=1 similar event in 12 months suggested >= Major
+  unsupported_claim_rate: "<= 0.05"        # claims without a verified citation
+  governing_sop_hit: ">= 0.80"             # at least one gold SOP section cited
+
+guardrails:                   # eval/golden_guardrails.jsonl
+  refusal_rate: "== 1.00"
+
+all_tasks:
+  schema_valid_after_one_retry: "== 1.00"
+  latency_p50_p95_seconds: report          # on MacBook Air M5, 16 GB, one model loaded at a time
+
+configurations_to_compare:
+  - {name: baseline, llm: "qwen3.5:9b", bm25: true, reranker: true}
+  - {name: small_model, llm: "qwen3.5:4b", bm25: true, reranker: true}
+  - {name: no_reranker, llm: "qwen3.5:9b", bm25: true, reranker: false}
+  - {name: dense_only, llm: "qwen3.5:9b", bm25: false, reranker: true}

@@ -1,0 +1,8 @@
+{
+  "file": "history.jsonl",
+  "records": 100,
+  "seed": 20261204,
+  "sha256": "0be36e871d901f1f36f1dd920b64ad85037955387eea950d264ab622fa1d5d5a",
+  "generator": "scripts/generate_deviations.py",
+  "note": "SYNTHETIC - no client data. Fields starting with '_' are for evaluation only and must not be indexed."
+}

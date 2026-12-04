@@ -1,0 +1,12 @@
+models/
+python/
+.venv/
+.uv-cache/
+wheels/
+logs/
+data/index/
+eval/runs/
+__pycache__/
+*.pyc
+.env
+.DS_Store
