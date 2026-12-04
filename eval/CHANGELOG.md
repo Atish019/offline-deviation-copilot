@@ -44,3 +44,29 @@ change are not independent evidence. A **holdout set** (`golden_sop_qa_holdout.j
 before any v2 evaluation, grounded with `scripts/validate_golden.py`, and committed before
 the v2 run. It was never used to tune anything. A 4-question smoke test touched HO-01 and
 HN-01 only to check that the pipeline runs.
+
+## Run 2: QA pipeline v2 (prompt `qa_v2-e8d546de76`, index `a54229e41054`), 2026-12-04
+
+Runs: `eval/runs/20261204T185907Z_baseline`, `…183219Z_small_model`, `…184028Z_no_reranker`,
+`…184904Z_dense_only`. Main = 44 questions (36 answerable), holdout = 23 (18 answerable).
+
+| Config | Main | Holdout | Notes |
+|---|---|---|---|
+| baseline (9B) | all criteria PASS; facts 0.972; quote 0.983 | all PASS; facts 1.00; quote 1.00 | no false abstentions on either set |
+| small_model (4B) | all PASS (quote 0.952, was 0.936 FAIL) | quote 0.903 **FAIL** | 4B still copies quotes less faithfully; rejected quotes never reach the user |
+| no_reranker | all PASS (version trap 1.00, was 0.50) | all PASS | without the gate, the model itself abstained on all 13 unanswerable |
+| dense_only | all PASS (version trap 1.00, was 0.50) | all PASS | QA-05 missed at retrieval: the value of BM25 |
+
+Every dropped claim in these runs was read. Drops were either the revision-history policy
+(intended), quotes the 4B model did not copy verbatim, or a claim that cited a quote not
+containing its number (HO-12: the same claim was repeated with the wrong section and
+correctly dropped). No correct claim was dropped by the support check. One correct
+citation was rejected by the quote check, see change 2.
+
+## Change 2: quote check ignores a leading section number
+
+Baseline QA-09: the model quoted "6.9 QA closes the deviation…", while the document reads
+"6.9 Closure / QA closes the deviation…". The section number is a label, not content, so a
+quote is now also tried without a leading section number; the rest must still match
+verbatim. Re-checking the stored run-2 baseline outputs with the new rule (no model call)
+flips exactly this one citation. The eval report now also splits dropped claims by cause.

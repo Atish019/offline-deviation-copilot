@@ -52,6 +52,12 @@ def test_quote_with_ellipsis_must_match_every_fragment_in_order():
     assert not quote_in("The lubricated blend ... 48", HOLD.chunk.text)  # fragment too short
 
 
+def test_section_number_prefixed_by_the_model_is_ignored():
+    closure = "6.9 Closure\n\nQA closes the deviation after verifying that the investigation is complete."
+    assert quote_in("6.9 QA closes the deviation after verifying that the investigation is complete.", closure)
+    assert not quote_in("6.9 QA approves the deviation after verifying", closure)  # rest must still match
+
+
 def test_table_pipes_do_not_count():
     assert quote_in("2 | 2025-06-15 | Daily balance verification changed from one point to three points", TABLE.chunk.text)
 

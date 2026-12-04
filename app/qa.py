@@ -164,8 +164,22 @@ def normalise(text: str) -> str:
     return text.strip().strip("\"'.,;: ")
 
 
+_LEADING_SECTION = re.compile(r"^\s*(?:§\s*)?\d+(?:\.\d+)+\.?\s+")
+
+
 def quote_in(quote: str, text: str) -> bool:
-    """Every fragment of the quote (split at '...') appears verbatim, in order."""
+    """Every fragment of the quote (split at '...') appears verbatim, in order.
+
+    A section number the model put in front of the quote ("6.9 QA closes ...") is a
+    label, not content, so the quote is also tried without it.
+    """
+    if _quote_in(quote, text):
+        return True
+    stripped = _LEADING_SECTION.sub("", quote, count=1)
+    return stripped != quote and _quote_in(stripped, text)
+
+
+def _quote_in(quote: str, text: str) -> bool:
     haystack = normalise(text)
     fragments = [normalise(f) for f in re.split(r"\.\.\.|…", quote)]
     fragments = [f for f in fragments if f]
@@ -317,10 +331,12 @@ def generate(question: str, hits: list[Hit], model: str) -> tuple[QAOutput | Non
 # ---------- batch pipeline: each model is loaded once per stage ----------
 
 def finish_batch(questions: list[str], hits_list: list[list[Hit]], *, use_reranker: bool,
-                 model: str, check_support: bool = True) -> list[QAResult]:
+                 model: str, check_support: bool = True, progress: bool = False) -> list[QAResult]:
     """Stage 3 (LLM) for every question, then stage 4 (cross-encoder support check) for all."""
     drafts: list[dict] = []
-    for q, hits in zip(questions, hits_list):
+    for n, (q, hits) in enumerate(zip(questions, hits_list), 1):
+        if progress:
+            print(f"  drafting {n}/{len(questions)}", end="\r", flush=True)
         d = {"q": q, "hits": hits, "gated": not evidence_ok(hits, use_reranker),
              "output": None, "raw": None, "attempts": 0, "timings": {}}
         if not d["gated"]:

@@ -95,6 +95,11 @@ def metrics_for(rows: list[dict]) -> dict:
         "quote_match_rate": ratio(sum(c["quote_ok"] for c in src_ok), len(src_ok)),
         "reattributed_citations": sum(c["reattributed"] for c in cites),
         "unsupported_claim_rate": ratio(sum(not cl["supported"] for cl in claims), len(claims)),
+        # the same drops, split by cause: history drops are policy, the rest are model errors caught
+        "dropped_history_policy": sum("revision history" in cl["reason"] for cl in claims),
+        "dropped_no_verified_quote": sum(cl["reason"] == "no verified quote" for cl in claims),
+        "dropped_number_mismatch": sum("number" in cl["reason"] for cl in claims),
+        "dropped_not_supported": sum("do not support" in cl["reason"] for cl in claims),
         "required_facts_present": ratio(
             sum(r["status"] == "answered" and facts_present(r["answer"], r["golden"]["must_include"])
                 for r in ans), len(ans)),
@@ -125,7 +130,9 @@ def run(cfg: dict, set_names: list[str], limit: int | None = None) -> dict:
     t1 = time.perf_counter()
     hits_all = retriever.rerank(questions, cands)
     t2 = time.perf_counter()
-    results = finish_batch(questions, hits_all, use_reranker=cfg["reranker"], model=model)
+    print(f"  retrieval done for {len(questions)} questions; drafting answers with {model}", flush=True)
+    results = finish_batch(questions, hits_all, use_reranker=cfg["reranker"], model=model, progress=True)
+    print("  drafts done; support check done" + " " * 20, flush=True)
     t3 = time.perf_counter()
     model_manager.unload_ollama_models()
 
