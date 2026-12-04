@@ -17,6 +17,7 @@ from app import config
 
 HEADING = re.compile(r"^(#{1,4})\s+(.*\S)\s*$")
 NUMBERED = re.compile(r"^(?:§\s*)?(\d+(?:\.\d+)*)\.?\s+(.*)$")
+_FRAMING = re.compile(r"^\s*(?:§\s*)?[\d.]*\s*(purpose|scope|references|revision history)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class Chunk:
         '21-CFR-211 § 211.192', 'EU-GMP-ANNEX-11 section 9'."""
         if self.doc_type == "deviation":
             return f"{self.doc_id} ({self.effective_date})"
+        if self.doc_type == "software_check":
+            return "Software check: similar cases and recurrence"
         if self.doc_type == "SOP":
             return f"{self.doc_id} v{self.version}, section {self.section}"
         if self.doc_id.startswith("21-CFR"):
@@ -53,6 +56,13 @@ class Chunk:
     def is_history(self) -> bool:
         """A revision-history section: what changed in the past, not a current requirement."""
         return "revision history" in self.heading.lower()
+
+    @property
+    def sets_requirements(self) -> bool:
+        """False for sections that frame a document but require nothing: purpose, scope,
+        references, revision history. They name the rooms and equipment the document covers,
+        so they match almost any deviation text, yet can never be the requirement not met."""
+        return not _FRAMING.match(self.heading)
 
     def embed_text(self) -> str:
         return f"{self.title}\n{self.heading}\n{self.text}"

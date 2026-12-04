@@ -158,9 +158,15 @@ _CHAR_MAP = str.maketrans({"–": "-", "—": "-", "−": "-", "‘": "'", "’"
 
 
 def normalise(text: str) -> str:
-    """Case, whitespace, dashes, quotes, markdown and table pipes do not count."""
+    """Case, whitespace, dashes, quotation marks, markdown and table layout do not count.
+
+    Quotation marks are dropped wherever they are ('labelled "ON HOLD"' == 'labelled ON HOLD');
+    apostrophes inside words stay. Table pipes and separator rows (|---|---|) are layout.
+    """
     text = unicodedata.normalize("NFKC", text).translate(_CHAR_MAP).lower()
-    text = re.sub(r"[*_`#>]", "", text)
+    text = re.sub(r"[*_`#>\"]", "", text)
+    text = re.sub(r"(?<![a-z0-9])'|'(?![a-z0-9])", "", text)
+    text = re.sub(r"-{3,}", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text.strip().strip("\"'.,;: ")
 
@@ -247,15 +253,76 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _IDENTIFIER = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
 
 
+_MONTH = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+          r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+_MONTHS = {m: i for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+
+
+def _mon(name: str) -> int:
+    return _MONTHS[name.lower()[:3]]
+
+
+# (pattern, match -> (year | None, month, day | None)); applied in this order, each match blanked.
+_DATES = [
+    (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), lambda m: (int(m[1]), int(m[2]), int(m[3]))),
+    (re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+{_MONTH},?(?:\s+(\d{{4}}))?\b", re.I),
+     lambda m: (int(m[3]) if m[3] else None, _mon(m[2]), int(m[1]))),
+    (re.compile(rf"\b{_MONTH}\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b", re.I),
+     lambda m: (int(m[3]) if m[3] else None, _mon(m[1]), int(m[2]))),
+    (re.compile(rf"\b{_MONTH}\s+(\d{{4}})\b", re.I), lambda m: (int(m[2]), _mon(m[1]), None)),
+]
+
+
+def find_dates(text: str) -> tuple[list[tuple], str]:
+    """Dates written as 2026-11-10, 10 Nov 2026, November 10, 2026, 25 Nov or July 2026.
+
+    Returns the dates as (year, month, day) with None for a missing part, and the text with
+    the dates blanked out (so their digits are not mistaken for measured values).
+    """
+    found: list[tuple] = []
+    for pattern, convert in _DATES:
+        def blank(m, convert=convert):
+            found.append(convert(m))
+            return " "
+        text = pattern.sub(blank, text)
+    return found, text
+
+
+def date_in(claim_date: tuple, context_dates: list[tuple]) -> bool:
+    """The claim's date agrees with a date in the cited sources on every part the claim states.
+
+    A source date without a year ("25 Nov" in a description) takes the year of the record's
+    full dates when they all share one year.
+    """
+    years = {d[0] for d in context_dates if d[0]}
+    filled = [(d[0] or (next(iter(years)) if len(years) == 1 else None), d[1], d[2]) for d in context_dates]
+    return any(all(c is None or c == s for c, s in zip(claim_date, d)) for d in filled)
+
+
+def _plain(statement: str) -> str:
+    return unicodedata.normalize("NFKC", statement).translate(_CHAR_MAP)
+
+
 def claim_identifiers(statement: str) -> list[str]:
-    text = unicodedata.normalize("NFKC", statement).translate(_CHAR_MAP)
-    return _IDENTIFIER.findall(_REFERENCE.sub(" ", text))
+    return _IDENTIFIER.findall(_REFERENCE.sub(" ", _plain(statement)))
 
 
-def claim_numbers(statement: str) -> list[str]:
-    """Measured values in a claim: document references and identifiers are not counted."""
-    text = unicodedata.normalize("NFKC", statement).translate(_CHAR_MAP)
-    return _NUMBER.findall(_IDENTIFIER.sub(" ", _REFERENCE.sub(" ", text)))
+def claim_dates(statement: str) -> list[tuple]:
+    return find_dates(_REFERENCE.sub(" ", _plain(statement)))[0]
+
+
+def claim_numbers(statement: str, known_phrases: list[str] | tuple = ()) -> list[str]:
+    """Measured values in a claim.
+
+    Not counted: document references, identifiers, dates, and `known_phrases` - names that
+    are fields of a cited record (area "Granulation Suite 2", product "Paracetamol 500 mg
+    tablets"). Those are checked against the cited source instead, not against the quote.
+    """
+    text = _plain(statement)
+    for phrase in sorted(known_phrases, key=len, reverse=True):
+        text = re.sub(re.escape(phrase), " ", text, flags=re.IGNORECASE)
+    text = find_dates(_REFERENCE.sub(" ", text))[1]
+    return _NUMBER.findall(_IDENTIFIER.sub(" ", text))
 
 
 def source_context(hit: Hit) -> str:
@@ -263,19 +330,25 @@ def source_context(hit: Hit) -> str:
     return f"{hit.chunk.doc_id} {hit.chunk.label}\n{hit.chunk.text}"
 
 
-def numbers_supported(statement: str, quotes: list[str], source_texts: list[str] | None = None) -> bool:
-    """Every value must be in the quotes; every identifier must be in the cited sources.
+def numbers_supported(statement: str, quotes: list[str], source_texts: list[str] | None = None,
+                      known_phrases: list[str] | tuple = ()) -> bool:
+    """Every value must be in the quotes; identifiers, dates and record fields in the cited sources.
 
     A value (48 hours, 53%) has to be inside the quoted evidence. An identifier (batch,
-    equipment, lot) only has to occur somewhere in the cited source record, so a claim
-    may name the batch while quoting the sentence about the event - but a wrong
-    identifier is still caught.
+    equipment, lot), a date, or a field of a cited record (area, product) only has to occur
+    in the cited source, so a claim may name the batch or the date while quoting the
+    sentence about the event. A wrong identifier, date or area is still caught.
     """
     evidence = normalise(" ".join(quotes))
-    context = normalise(" ".join(source_texts)) if source_texts else evidence
-    values_ok = all(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", evidence) for n in claim_numbers(statement))
+    raw_context = " ".join(source_texts) if source_texts else " ".join(quotes)
+    context = normalise(raw_context)
+    phrases = [p for p in known_phrases if p and normalise(p) in context]
+    values_ok = all(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", evidence)
+                    for n in claim_numbers(statement, phrases))
     ids_ok = all(normalise(i) in context for i in claim_identifiers(statement))
-    return values_ok and ids_ok
+    context_dates = find_dates(_plain(raw_context))[0]
+    dates_ok = all(date_in(d, context_dates) for d in claim_dates(statement))
+    return values_ok and ids_ok and dates_ok
 
 
 def support_text(statement: str) -> str:

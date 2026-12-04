@@ -1,4 +1,8 @@
-"""Evaluate the Deviation Co-pilot on the 18 hand-written new cases (eval/golden_deviations.jsonl).
+"""Evaluate the Deviation Co-pilot on the hand-written new cases.
+
+Sets: main = 18 cases (eval/golden_deviations.jsonl); holdout = 8 cases
+(eval/golden_deviations_holdout.jsonl), written and frozen after the first evaluation and
+before any change made in response to it (see eval/CHANGELOG.md, change 4).
 
 Metric definitions (fixed before the first run, 2026-12-05):
 
@@ -8,6 +12,8 @@ Metric definitions (fixed before the first run, 2026-12-05):
   from the history's `_eval` block, read here for scoring only.
 - novel_case_abstains: for cases with expected_similar = null, no similar case is shown AND
   the draft cites no non-standing SOP section as governing (or says no specific procedure).
+  Regulations are not SOP sections: since change 4 they are reported apart
+  ("applicable_regulations") and do not count here.
 - category_6m_macro_f1: the draft's most likely 6M category vs. the label, macro-F1 over the
   six categories present in the labels; compared with a majority-class baseline whose class
   is the most common category in the HISTORY (development data), not in the test labels.
@@ -22,8 +28,9 @@ Metric definitions (fixed before the first run, 2026-12-05):
   sections, and counting only sections found by search (not the always-provided ones).
 
 Run:
-  python -m scripts.eval_deviations                     # baseline (9B)
+  python -m scripts.eval_deviations                     # baseline (9B), main + holdout
   python -m scripts.eval_deviations --model qwen3.5:4b
+  python -m scripts.eval_deviations --set holdout
 """
 
 from __future__ import annotations
@@ -40,11 +47,11 @@ from app import config, model_manager
 from app.audit import AuditLog
 from app.chunking import section_matches
 from app.copilot import PROMPT_VERSION, SEVERITY_ORDER, SIX_M, audit_payload, build_contexts, draft_batch
-from app.deviations import HISTORY_PATH, days_between, history_retriever, load_new_cases
-from app.retrieve import Retriever
+from app.deviations import HISTORY_PATH, days_between, governing_retriever, history_retriever, load_new_cases
 
 ROOT = config.PROJECT_ROOT
-GOLDEN = ROOT / "eval" / "golden_deviations.jsonl"
+GOLDEN = {"main": ROOT / "eval" / "golden_deviations.jsonl",
+          "holdout": ROOT / "eval" / "golden_deviations_holdout.jsonl"}
 CRITERIA = ROOT / "eval" / "acceptance_criteria.yaml"
 RUNS = ROOT / "eval" / "runs"
 
@@ -86,23 +93,30 @@ def all_citations(r: dict) -> list[dict]:
     cits += r["severity_rationale"]["citations"] if r["severity_rationale"] else []
     cits += [c for h in r["hypotheses"] for c in h["evidence"]]
     cits += [c for cp in r["capa_ideas"] for c in cp["citations"]]
-    cits += r["governing_sops"]
+    cits += r["governing_sops"] + r.get("applicable_regulations", [])
     return [c for c in cits if c.get("valid", c.get("source_ok") and c.get("quote_ok"))]
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=config.LLM_MODEL)
-    p.add_argument("--limit", type=int, help="smoke test on the first N cases (not a real result)")
+    p.add_argument("--set", choices=["main", "holdout", "both"], default="both")
+    p.add_argument("--limit", type=int, help="smoke test on the first N cases of each set (not a real result)")
     args = p.parse_args()
 
-    golden = {g["id"]: g for g in (json.loads(ln) for ln in GOLDEN.read_text().splitlines() if ln.strip())}
-    cases = [c for c in load_new_cases() if c["id"] in golden][: args.limit or None]
+    sets = ["main", "holdout"] if args.set == "both" else [args.set]
+    golden, set_of, cases = {}, {}, []
+    for name in sets:
+        g_set = {g["id"]: g for g in (json.loads(ln) for ln in GOLDEN[name].read_text().splitlines() if ln.strip())}
+        golden |= g_set
+        picked = [c for c in load_new_cases(holdout=name == "holdout") if c["id"] in g_set][: args.limit or None]
+        cases += picked
+        set_of |= {c["id"]: name for c in picked}
     raw_history = [json.loads(ln) for ln in HISTORY_PATH.read_text().splitlines() if ln.strip()]
     label = {h["id"]: h["_eval"]["pattern"] or h["_eval"]["scenario"] for h in raw_history}  # scoring only
     majority = Counter(h["category_6m"] for h in raw_history).most_common(1)[0][0]
 
-    sop_r, hist_r = Retriever(), history_retriever()
+    sop_r, hist_r = governing_retriever(), history_retriever()
     t0 = time.perf_counter()
     contexts = build_contexts(cases, sop_r, hist_r)
     t1 = time.perf_counter()
@@ -110,8 +124,8 @@ def main() -> None:
     t2 = time.perf_counter()
     model_manager.unload_ollama_models()
 
-    name = ("smoke_" if args.limit else "") + "deviations_" + args.model.replace(":", "-").replace(".", "")
-    out_dir = RUNS / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{name}"
+    run_name = ("smoke_" if args.limit else "") + "deviations_" + args.model.replace(":", "-").replace(".", "")
+    out_dir = RUNS / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{run_name}"
     out_dir.mkdir(parents=True, exist_ok=True)
     log = AuditLog(out_dir / "audit.db")
 
@@ -127,6 +141,7 @@ def main() -> None:
                               for h in relevant_all)
         shown3 = r.similar_ids[:3]
         rows.append(r.to_dict() | {
+            "set": set_of[case["id"]],
             "golden": g,
             "shown_top3_labels": [label[i] for i in shown3],
             "relevant_in_history": len(relevant_all),
@@ -139,15 +154,43 @@ def main() -> None:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
 
-    # ---- metrics ----
+    crit = yaml.safe_load(CRITERIA.read_text())
+    rules = {**crit["deviations"], "schema_valid_after_one_retry": crit["all_tasks"]["schema_valid_after_one_retry"]}
+    per_set = {}
+    for name in sets:
+        metrics = compute([r for r in rows if r["set"] == name], majority)
+        per_set[name] = {"cases": sum(r["set"] == name for r in rows), "metrics": metrics,
+                         "verdicts": {k: check(v, rules.get(k, "report")) for k, v in metrics.items()}}
+    ok, _ = log.verify()
+    summary = {
+        "model": args.model, "runtime": model_manager.runtime_info(args.model), "prompt_version": PROMPT_VERSION,
+        "index_version": sop_r.index_version, "majority_class_from_history": majority,
+        "thresholds": {"similar_min": config.SIMILAR_MIN, "evidence_min_rerank": config.EVIDENCE_MIN_RERANK,
+                       "support_min": config.SUPPORT_MIN},
+        "sets": per_set,
+        "stage_seconds": {"retrieve_and_rerank": round(t1 - t0, 1), "draft_and_support": round(t2 - t1, 1)},
+        "audit_chain_intact": ok, "audit_head_hash": log.head(), "smoke_test": bool(args.limit),
+    }
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"\n== deviations  ({args.model}, prompt {PROMPT_VERSION}, similar_min {config.SIMILAR_MIN})")
+    for name, res in per_set.items():
+        print(f"-- {name} ({res['cases']} cases)")
+        for k, v in res["metrics"].items():
+            print(f"   {k:34} {str(v):8} {rules.get(k, 'report'):10} {res['verdicts'][k]}")
+    print(f"   stages (s): {summary['stage_seconds']}   audit chain intact: {ok}")
+    print(f"   -> {out_dir.relative_to(ROOT)}")
+
+
+def standing(c: dict) -> bool:
+    return (c["doc_id"], c["section"]) in set(config.STANDING_SECTIONS + config.RECURRENCE_SECTIONS)
+
+
+def compute(rows: list[dict], majority: str) -> dict:
     drafted = [r for r in rows if r["status"] == "drafted"]
     with_exp = [r for r in rows if r["golden"]["expected_similar"]]
     novel = [r for r in rows if not r["golden"]["expected_similar"]]
     p_at_3 = [sum(lbl == r["golden"]["expected_similar"] for lbl in r["shown_top3_labels"]) /
               min(3, r["relevant_in_history"]) for r in with_exp if r["relevant_in_history"]]
-
-    def standing(c: dict) -> bool:
-        return (c["doc_id"], c["section"]) in set(config.STANDING_SECTIONS + config.RECURRENCE_SECTIONS)
 
     def novel_ok(r) -> bool:
         specific = [c for c in r["governing_sops"] if c["valid"] and not standing(c)]
@@ -166,46 +209,29 @@ def main() -> None:
     recurrent = [r for r in rows if r["truth_recurrent"]]
     with_sops = [r for r in drafted if r["golden"]["sops"]]
     llm = [r["timings"]["llm"] for r in rows if "llm" in r["timings"]]
-
-    metrics = {
+    sev = SEVERITY_ORDER
+    return {
         "similar_case_precision_at_3": round(sum(p_at_3) / len(p_at_3), 3) if p_at_3 else None,
         "novel_case_abstains": ratio(sum(novel_ok(r) for r in novel), len(novel)),
         "recurrence_detected_vs_history": ratio(sum(bool(r["recurrence_prior_ids"]) == r["truth_recurrent"]
                                                     for r in rows), len(rows)),
-        "recurrence_rule_applied": ratio(sum(SEVERITY_ORDER.get(r["severity_suggested"] or "Minor", 0) >= 1
+        "recurrence_rule_applied": ratio(sum(sev.get(r["severity_suggested"] or "Minor", 0) >= 1
                                              for r in recurrent), len(recurrent)),
         "category_6m_macro_f1": macro_f1([(r["category_6m"], r["golden"]["category_6m"]) for r in labelled], classes),
         "category_6m_majority_baseline_f1": macro_f1([(majority, r["golden"]["category_6m"]) for r in labelled], classes),
         "category_6m_accuracy": ratio(sum(r["category_6m"] == r["golden"]["category_6m"] for r in labelled), len(labelled)),
         "severity_suggestion_agreement": ratio(sum(r["severity_suggested"] == r["golden"]["severity"] for r in drafted),
                                                len(drafted)),
+        "severity_below_label": sum(sev[r["severity_suggested"]] < sev[r["golden"]["severity"]] for r in drafted),
         "unsupported_claim_rate": ratio(sum(not ok for ok in verified), len(verified)),
         "governing_sop_hit": ratio(sum(sop_hit(r, True) for r in with_sops), len(with_sops)),
         "governing_sop_hit_search_only": ratio(sum(sop_hit(r, False) for r in with_sops), len(with_sops)),
         "capa_retraining_flags": sum(bool(r["capa_flags"]) for r in rows),
         "schema_valid_after_one_retry": ratio(len(drafted), len(rows)),
+        "near_context_limit": sum(bool(r.get("llm_stats", {}).get("near_context_limit")) for r in rows),
         "llm_seconds_p50": pct(llm, 0.5),
         "llm_seconds_p95": pct(llm, 0.95),
     }
-    crit = yaml.safe_load(CRITERIA.read_text())
-    rules = {**crit["deviations"], "schema_valid_after_one_retry": crit["all_tasks"]["schema_valid_after_one_retry"]}
-    verdicts = {k: check(v, rules.get(k, "report")) for k, v in metrics.items()}
-    ok, _ = log.verify()
-    summary = {
-        "model": args.model, "runtime": model_manager.runtime_info(args.model), "prompt_version": PROMPT_VERSION,
-        "index_version": sop_r.index_version, "majority_class_from_history": majority,
-        "thresholds": {"similar_min": config.SIMILAR_MIN, "evidence_min_rerank": config.EVIDENCE_MIN_RERANK,
-                       "support_min": config.SUPPORT_MIN},
-        "cases": len(rows), "metrics": metrics, "verdicts": verdicts,
-        "stage_seconds": {"retrieve_and_rerank": round(t1 - t0, 1), "draft_and_support": round(t2 - t1, 1)},
-        "audit_chain_intact": ok, "audit_head_hash": log.head(), "smoke_test": bool(args.limit),
-    }
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\n== deviations  ({args.model}, prompt {PROMPT_VERSION})")
-    for k, v in metrics.items():
-        print(f"   {k:34} {str(v):8} {rules.get(k, 'report'):10} {verdicts[k]}")
-    print(f"   stages (s): {summary['stage_seconds']}   audit chain intact: {ok}")
-    print(f"   -> {out_dir.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+{
+  "created": "2026-12-04T20:51:08+00:00",
+  "queries": 100,
+  "top_k": 5,
+  "all_sections": {
+    "gold_hit_at_k": 0.85,
+    "gold_section_recall_at_k": 0.735,
+    "share_of_framing_sections_in_top_k": 0.388
+  },
+  "requirement_sections": {
+    "gold_hit_at_k": 0.91,
+    "gold_section_recall_at_k": 0.81,
+    "share_of_framing_sections_in_top_k": 0.0
+  }
+}

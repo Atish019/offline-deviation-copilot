@@ -7,6 +7,7 @@ they can never reach the index, the prompt or the screen.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from app.chunking import Chunk
 
 HISTORY_PATH = config.DATA_DIR / "deviations" / "history.jsonl"
 NEW_CASES_PATH = config.DATA_DIR / "deviations" / "new_cases.jsonl"
+HOLDOUT_CASES_PATH = config.DATA_DIR / "deviations" / "new_cases_holdout.jsonl"
 HISTORY_COLLECTION = "deviation_history"
 
 
@@ -31,8 +33,9 @@ def load_history() -> list[dict]:
     return _load(HISTORY_PATH)
 
 
-def load_new_cases() -> list[dict]:
-    return _load(NEW_CASES_PATH)
+def load_new_cases(*, holdout: bool = False) -> list[dict]:
+    """The new (open) cases to investigate; holdout=True loads the second, later-written set."""
+    return _load(HOLDOUT_CASES_PATH if holdout else NEW_CASES_PATH)
 
 
 def event_text(rec: dict) -> str:
@@ -66,8 +69,34 @@ def as_chunk(rec: dict) -> Chunk:
         chunk_id=rec["id"], doc_id=rec["id"], title=rec["title"], doc_type="deviation",
         version="", status=rec.get("status", "New"), effective_date=rec["date_occurred"],
         section="record", heading=rec["title"], text=record_text(rec),
-        source_file=str((HISTORY_PATH if "root_cause" in rec else NEW_CASES_PATH).relative_to(config.PROJECT_ROOT)),
+        source_file=str(_source_path(rec).relative_to(config.PROJECT_ROOT)),
     )
+
+
+def _source_path(rec: dict) -> Path:
+    if "root_cause" in rec:
+        return HISTORY_PATH
+    return HOLDOUT_CASES_PATH if rec["id"].startswith("HD-") else NEW_CASES_PATH
+
+
+_HEADER = re.compile(r"Area: (?P<area>[^\n]+?)\. Equipment: [^\n]+?\. Product: (?P<product>[^\n]+?)\. Batch:")
+_STRENGTH = re.compile(r".+?\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml)\b", re.IGNORECASE)
+
+
+def record_phrases(text: str) -> list[str]:
+    """Names that are fields of a deviation record: area and product (also without the dosage form).
+
+    A claim may repeat them ("in Granulation Suite 2", "Paracetamol 500 mg") without the
+    digits counting as measured values; the checker still requires them to be in the record.
+    """
+    m = _HEADER.search(text)
+    if not m:
+        return []
+    phrases = [m["area"], m["product"]]
+    short = _STRENGTH.match(m["product"])
+    if short and short[0] != m["product"]:
+        phrases.append(short[0])
+    return phrases
 
 
 SIMILAR_INSTRUCTION = (
@@ -84,6 +113,15 @@ def history_retriever(*, use_bm25: bool = True, use_reranker: bool = True, top_k
         chunks=[as_chunk(r) for r in load_history()], effective_only=False,
         query_instruction=SIMILAR_INSTRUCTION, top_k=top_k or config.SIMILAR_TOP_K,
     )
+
+
+def governing_retriever(**kwargs):
+    """Search for the requirement a deviation broke: effective SOP and regulation sections
+    that set requirements (purpose, scope, references and revision history left out)."""
+    from app import index
+    from app.retrieve import Retriever
+
+    return Retriever(chunks=[c for c in index.load_chunks() if c.sets_requirements], **kwargs)
 
 
 def days_between(earlier: str, later: str) -> int:

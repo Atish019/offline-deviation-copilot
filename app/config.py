@@ -62,8 +62,9 @@ SUPPORT_MIN = 0.5
 # --- Similar past deviations ---
 SIMILAR_TOP_K = 5               # past cases shown to the model and the investigator
 # A past case counts as "similar" at or above this cross-encoder score. Set by
-# scripts/calibrate_similarity.py on the HISTORY only (leave-one-out), never on new cases.
-SIMILAR_MIN = 0.90              # eval/calibration_similarity.json: P 0.853, R 0.992 on history
+# scripts/calibrate_similarity.py on development data only (hand-written rewrites of history
+# records), never on the new or holdout cases.
+SIMILAR_MIN = 0.75              # eval/calibration_similarity.json: on hand-written rewrites P 0.855, R 0.779 (v1: 0.90, chosen on the templated history, R 0.588 on rewrites)
 RECURRENCE_WINDOW_DAYS = 365    # SOP-QA-001 section 6.6: previous 12 months
 # Sections that govern EVERY deviation draft, given to the model whatever the search finds:
 # the classification definitions and the recurrence rule. The CAPA rule for recurring

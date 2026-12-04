@@ -18,7 +18,7 @@ import streamlit as st  # noqa: E402
 from app import config, index, model_manager  # noqa: E402
 from app.audit import AuditLog  # noqa: E402
 from app.copilot import PROMPT_VERSION as DEV_PROMPT, investigate, to_markdown  # noqa: E402
-from app.deviations import history_retriever, load_new_cases, record_text  # noqa: E402
+from app.deviations import governing_retriever, history_retriever, load_new_cases, record_text  # noqa: E402
 from app.qa import PROMPT_VERSION as QA_PROMPT, answer_question  # noqa: E402
 from app.retrieve import Retriever  # noqa: E402
 from app.review import MEANINGS, sign_review  # noqa: E402
@@ -29,6 +29,11 @@ st.set_page_config(page_title="Deviation Co-pilot (offline)", layout="wide")
 @st.cache_resource
 def sop_retriever() -> Retriever:
     return Retriever()
+
+
+@st.cache_resource
+def gov_retriever() -> Retriever:
+    return governing_retriever()
 
 
 @st.cache_resource
@@ -58,7 +63,7 @@ tab_dev, tab_qa, tab_audit, tab_sys = st.tabs(["Deviation co-pilot", "SOP Q&A", 
 
 # ---------- deviation co-pilot ----------
 with tab_dev:
-    cases = {c["id"]: c for c in load_new_cases()}
+    cases = {c["id"]: c for c in load_new_cases() + load_new_cases(holdout=True)}
     case_id = st.selectbox("New deviation", list(cases), format_func=lambda i: f"{i}: {cases[i]['title']}")
     case = cases[case_id]
     with st.expander("Deviation record (C0)", expanded=True):
@@ -66,7 +71,7 @@ with tab_dev:
 
     if st.button("Draft investigation", type="primary"):
         with st.spinner("Searching SOPs and past deviations, then drafting (one model at a time)..."):
-            st.session_state["draft"] = investigate(case, sop_retriever(), hist_retriever(), audit(), model=model)
+            st.session_state["draft"] = investigate(case, gov_retriever(), hist_retriever(), audit(), model=model)
     r = st.session_state.get("draft")
     if r is not None and r.case_id == case_id:
         ctx = r.context
@@ -84,6 +89,8 @@ with tab_dev:
             c3.metric("Severity suggestion", r.severity_suggested)
             if r.severity_note:
                 st.info(r.severity_note)
+            if r.severity_precedent_note:
+                st.warning(r.severity_precedent_note)
 
             st.subheader("Similar past deviations")
             if ctx.similar:
@@ -117,13 +124,18 @@ with tab_dev:
                 st.error(f)
 
             st.subheader("Governing SOP sections")
-            valid = [c for c in r.governing_sops if c.valid]
-            for c in valid:
+            for c in (c for c in r.governing_sops if c.valid):
                 st.caption(cite_line(c))
-            if not valid:
-                st.write("No specific procedure found in the controlled documents.")
+            if r.no_specific_procedure:
+                st.warning("No plant SOP section specific to this activity was found: possible procedure gap "
+                           "for the investigator to assess.")
+            regs = [c for c in r.applicable_regulations if c.valid]
+            if regs:
+                st.subheader("Applicable GMP regulations")
+                for c in regs:
+                    st.caption(cite_line(c))
 
-            dropped = [c for c in r.summary if not c.supported]
+            dropped = [c for c in r.summary + ([r.severity_rationale] if r.severity_rationale else []) if not c.supported]
             if dropped:
                 with st.expander(f"Removed by verification ({len(dropped)})"):
                     for c in dropped:

@@ -80,12 +80,23 @@ for line in (ln for p in QA_SETS if p.exists() for ln in p.read_text().splitline
         if bad.lower() in blob:
             problems.append(f"{q['id']}: forbidden '{bad}' appears in the effective gold section")
 
-for line in (ROOT / "eval" / "golden_deviations.jsonl").read_text().splitlines():
-    g = json.loads(line)
-    for doc_id, sec in g["sops"]:
-        secs = effective(doc_id)
-        if secs is None or not section_text(secs, sec):
-            problems.append(f"{g['id']}: SOP section {doc_id} {sec} not found")
+history_labels = {(h["_eval"]["pattern"] or h["_eval"]["scenario"])
+                  for h in map(json.loads, (ROOT / "data" / "deviations" / "history.jsonl").read_text().splitlines())}
+DEV_SETS = [("golden_deviations.jsonl", "new_cases.jsonl"), ("golden_deviations_holdout.jsonl", "new_cases_holdout.jsonl")]
+for golden_name, cases_name in DEV_SETS:
+    case_ids = {json.loads(ln)["id"] for ln in (ROOT / "data" / "deviations" / cases_name).read_text().splitlines() if ln.strip()}
+    for line in (ROOT / "eval" / golden_name).read_text().splitlines():
+        g = json.loads(line)
+        if g["id"] not in case_ids:
+            problems.append(f"{g['id']}: no record in {cases_name}")
+        if g["expected_similar"] and g["expected_similar"] not in history_labels:
+            problems.append(f"{g['id']}: expected_similar {g['expected_similar']} is not a history label")
+        if not g["expected_similar"] and g["sops"]:
+            problems.append(f"{g['id']}: a novel case must not list governing SOP sections")
+        for doc_id, sec in g["sops"]:
+            secs = effective(doc_id)
+            if secs is None or not section_text(secs, sec):
+                problems.append(f"{g['id']}: SOP section {doc_id} {sec} not found")
 
 print(f"documents: {sum(len(v) for v in docs.values())} files, {len(docs)} doc ids")
 print("superseded:", [(k, m['version']) for k, v in docs.items() for m, _ in v if m.get("status") != "Effective"])

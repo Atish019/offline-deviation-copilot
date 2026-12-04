@@ -57,6 +57,13 @@ def embed(texts: list[str]) -> list[list[float]]:
 
 
 def chat(messages: list[dict], *, model: str | None = None, schema: dict | None = None) -> str:
+    return chat_with_stats(messages, model=model, schema=schema)[0]
+
+
+def chat_with_stats(messages: list[dict], *, model: str | None = None,
+                    schema: dict | None = None) -> tuple[str, dict]:
+    """The reply and its token counts. `near_context_limit` is True when prompt plus reply used
+    more than 90% of num_ctx: Ollama would then have dropped the start of the prompt."""
     resp = _client.chat(
         model=model or config.LLM_MODEL,
         messages=messages,
@@ -65,7 +72,11 @@ def chat(messages: list[dict], *, model: str | None = None, schema: dict | None 
         keep_alive=config.KEEP_ALIVE,
         think=False,
     )
-    return resp.message.content
+    prompt_tokens, output_tokens = resp.prompt_eval_count or 0, resp.eval_count or 0
+    stats = {"prompt_tokens": prompt_tokens, "output_tokens": output_tokens,
+             "num_ctx": config.LLM_OPTIONS["num_ctx"],
+             "near_context_limit": prompt_tokens + output_tokens > 0.9 * config.LLM_OPTIONS["num_ctx"]}
+    return resp.message.content, stats
 
 
 @contextmanager
