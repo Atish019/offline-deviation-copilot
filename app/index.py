@@ -39,44 +39,60 @@ def _version_of(chunks: list[Chunk]) -> str:
     return h.hexdigest()[:12]
 
 
-def build() -> dict:
+def _embed_all(chunks: list[Chunk]) -> list[list[float]]:
     from app import model_manager
 
-    chunks = load_corpus()
-    ids = [c.chunk_id for c in chunks]
-    if len(ids) != len(set(ids)):
-        raise ValueError("duplicate chunk ids")
-
-    t0 = time.perf_counter()
     vectors: list[list[float]] = []
     for i in range(0, len(chunks), EMBED_BATCH):
         vectors.extend(model_manager.embed([c.embed_text() for c in chunks[i : i + EMBED_BATCH]]))
+    return vectors
+
+
+def _add(client, name: str, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+    col = client.create_collection(name, metadata={"hnsw:space": "cosine"})
+    col.add(
+        ids=[c.chunk_id for c in chunks],
+        embeddings=vectors,
+        documents=[c.text for c in chunks],
+        metadatas=[{"doc_id": c.doc_id, "version": c.version, "status": c.status, "section": c.section,
+                    "date": c.effective_date} for c in chunks],
+    )
+
+
+def build() -> dict:
+    """Two collections: controlled documents (for answers) and closed deviations (for similar cases)."""
+    from app.deviations import HISTORY_COLLECTION, as_chunk, load_history
+
+    chunks = load_corpus()
+    history = [as_chunk(r) for r in load_history()]
+    for group in (chunks, history):
+        ids = [c.chunk_id for c in group]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate chunk ids")
+
+    t0 = time.perf_counter()
+    doc_vectors = _embed_all(chunks)
+    history_vectors = _embed_all(history)
     embed_seconds = time.perf_counter() - t0
 
     if CHROMA_DIR.exists():
         shutil.rmtree(CHROMA_DIR)
     config.INDEX_DIR.mkdir(parents=True, exist_ok=True)
-    col = _chroma_client().create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
-    col.add(
-        ids=ids,
-        embeddings=vectors,
-        documents=[c.text for c in chunks],
-        metadatas=[
-            {"doc_id": c.doc_id, "version": c.version, "status": c.status, "section": c.section}
-            for c in chunks
-        ],
-    )
+    client = _chroma_client()
+    _add(client, COLLECTION, chunks, doc_vectors)
+    _add(client, HISTORY_COLLECTION, history, history_vectors)
     with CHUNKS_PATH.open("w", encoding="utf-8") as f:
         for c in chunks:
             f.write(json.dumps(c.to_dict(), ensure_ascii=False) + "\n")
 
     manifest = {
-        "index_version": _version_of(chunks),
+        "index_version": _version_of(chunks + history),
         "embed_model": config.EMBED_MODEL,
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "chunks": len(chunks),
         "effective_chunks": sum(c.is_effective for c in chunks),
-        "documents": sorted({c.source_file for c in chunks}),
+        "history_records": len(history),
+        "documents": sorted({c.source_file for c in chunks}) + sorted({c.source_file for c in history}),
         "embed_seconds": round(embed_seconds, 1),
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -94,5 +110,5 @@ def manifest() -> dict:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def collection():
-    return _chroma_client().get_collection(COLLECTION)
+def collection(name: str = COLLECTION):
+    return _chroma_client().get_collection(name)

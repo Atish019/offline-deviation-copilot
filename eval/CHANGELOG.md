@@ -70,3 +70,25 @@ Baseline QA-09: the model quoted "6.9 QA closes the deviation…", while the doc
 quote is now also tried without a leading section number; the rest must still match
 verbatim. Re-checking the stored run-2 baseline outputs with the new rule (no model call)
 flips exactly this one citation. The eval report now also splits dropped claims by cause.
+
+## Change 3: Phase 3, Deviation Co-pilot (prompt `deviation_v1-…`), 2026-12-05
+
+New: similar-case search over the closed history, recurrence rule in code, structured draft
+(summary, 6M / 5-Why hypotheses, CAPA ideas, severity suggestion, governing SOPs), request
+screening in code, reviewer sign-off with password re-entry and draft/final diff, Streamlit UI.
+The index now also holds the 100 closed deviations, so the index version changed
+(`a54229e41054` -> `78c4e98a28f8`); the controlled-document chunks are unchanged.
+
+Decisions made before the first deviation evaluation, and why:
+
+| Decision | Reason |
+|---|---|
+| Similarity threshold 0.90, set by `scripts/calibrate_similarity.py` on the history only (leave-one-out; `eval/calibration_similarity.json`) | The new cases are the test set and were not used. Rule: highest recall with precision >= 0.80, because a missed recurrence understates severity while a false match is visible to the investigator. The history is template-generated, so its scores run higher than for the hand-written new cases; the threshold was deliberately not pushed to the F1 optimum (0.95). |
+| Recurrence rule (SOP-QA-001 6.6) applied in code: a similar case in the 365 days before the event raises the suggestion to at least Major | A rule with a fixed meaning should not depend on the model. |
+| SOP-QA-001 6.3 and 6.6 are always given to the model; SOP-QA-002 6.4 when the recurrence rule fires | These govern every deviation but are not found by searching the event text. The evaluation reports the governing-SOP hit with and without them. |
+| Value/identifier split in the number check: values (53%, 48 hours) must be in the quote; identifiers (batch MET-500-26496, DH-02) must be in the cited source | Found on a replayed history case: a correct summary claim naming the batch was dropped because the batch number was elsewhere in the record. A wrong identifier is still caught. Re-checking the stored run-2 Q&A outputs flips no claim. |
+| Request screening in code before any model call | AmpleLogic's critical/decides quadrant and SOP-QA-001 6.8.4. Unit tests include other phrasings and a check that none of the 67 evaluation questions or the new-case texts is blocked. |
+
+Development smoke tests used closed history records replayed as new cases (DEV-2026-088,
+DEV-2025-031, DEV-2026-083), not the new cases. The evaluation script was crash-tested once on
+NEW-001 with its output discarded unread.

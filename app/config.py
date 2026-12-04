@@ -59,5 +59,18 @@ MIN_QUOTE_CHARS = 8             # a citation quote shorter than this proves noth
 # relevant than not"). Chosen as the model's natural boundary, not tuned on results.
 SUPPORT_MIN = 0.5
 
+# --- Similar past deviations ---
+SIMILAR_TOP_K = 5               # past cases shown to the model and the investigator
+# A past case counts as "similar" at or above this cross-encoder score. Set by
+# scripts/calibrate_similarity.py on the HISTORY only (leave-one-out), never on new cases.
+SIMILAR_MIN = 0.90              # eval/calibration_similarity.json: P 0.853, R 0.992 on history
+RECURRENCE_WINDOW_DAYS = 365    # SOP-QA-001 section 6.6: previous 12 months
+# Sections that govern EVERY deviation draft, given to the model whatever the search finds:
+# the classification definitions and the recurrence rule. The CAPA rule for recurring
+# causes is added when the recurrence check fires. (Evaluation reports the governing-SOP
+# hit both with and without these, so they cannot inflate it.)
+STANDING_SECTIONS = [("SOP-QA-001", "6.3"), ("SOP-QA-001", "6.6")]
+RECURRENCE_SECTIONS = [("SOP-QA-002", "6.4")]
+
 # --- Audit trail ---
 AUDIT_DB = LOG_DIR / "audit.db"

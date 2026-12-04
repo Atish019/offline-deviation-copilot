@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pydantic import BaseModel, Field, ValidationError
 
 from app import config, model_manager
+from app.guardrails import screen_request
 from app.retrieve import Hit
 
 ABSTAIN_TEXT = (
@@ -112,7 +113,7 @@ class CheckedClaim:
 @dataclass
 class QAResult:
     question: str
-    status: str  # answered | abstained_gate | abstained_model | abstained_unverified | schema_error
+    status: str  # answered | abstained_gate | abstained_model | abstained_unverified | schema_error | refused_*
     answer: str
     claims: list[CheckedClaim]
     hits: list[Hit]
@@ -194,15 +195,18 @@ def _quote_in(quote: str, text: str) -> bool:
     return True
 
 
-def check_citation(cit: Citation, hits: list[Hit]) -> CheckedCitation:
-    sid = cit.source.strip().strip("[]").upper()
-    idx = int(sid[1:]) - 1 if re.fullmatch(r"S\d+", sid) else -1
-    cited = hits[idx] if 0 <= idx < len(hits) else None
+def source_map(hits: list[Hit], prefix: str = "S") -> dict[str, Hit]:
+    return {f"{prefix}{i}": h for i, h in enumerate(hits, 1)}
+
+
+def check_citation(cit: Citation, sources: dict[str, Hit]) -> CheckedCitation:
+    """Verify one quote against the source it names (ids such as S1, P2, C0)."""
+    cited = sources.get(cit.source.strip().strip("[]").upper())
     found, reattributed = None, False
     if cited is not None and quote_in(cit.quote, cited.chunk.text):
         found = cited
     elif cited is not None:
-        others = [h for h in hits if h is not cited and quote_in(cit.quote, h.chunk.text)]
+        others = [h for h in sources.values() if h is not cited and quote_in(cit.quote, h.chunk.text)]
         if len(others) == 1:  # unambiguous: the quote exists in exactly one other source
             found, reattributed = others[0], True
     target = found or cited
@@ -239,14 +243,39 @@ _REFERENCE = re.compile(
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
-def claim_numbers(statement: str) -> list[str]:
+# Identifiers such as batch MET-500-26496, equipment DH-02, lot L-58213, study HTS-2025-07.
+_IDENTIFIER = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
+
+
+def claim_identifiers(statement: str) -> list[str]:
     text = unicodedata.normalize("NFKC", statement).translate(_CHAR_MAP)
-    return _NUMBER.findall(_REFERENCE.sub(" ", text))
+    return _IDENTIFIER.findall(_REFERENCE.sub(" ", text))
 
 
-def numbers_supported(statement: str, quotes: list[str]) -> bool:
+def claim_numbers(statement: str) -> list[str]:
+    """Measured values in a claim: document references and identifiers are not counted."""
+    text = unicodedata.normalize("NFKC", statement).translate(_CHAR_MAP)
+    return _NUMBER.findall(_IDENTIFIER.sub(" ", _REFERENCE.sub(" ", text)))
+
+
+def source_context(hit: Hit) -> str:
+    """What an identifier in a claim may be checked against: the source's id, label and text."""
+    return f"{hit.chunk.doc_id} {hit.chunk.label}\n{hit.chunk.text}"
+
+
+def numbers_supported(statement: str, quotes: list[str], source_texts: list[str] | None = None) -> bool:
+    """Every value must be in the quotes; every identifier must be in the cited sources.
+
+    A value (48 hours, 53%) has to be inside the quoted evidence. An identifier (batch,
+    equipment, lot) only has to occur somewhere in the cited source record, so a claim
+    may name the batch while quoting the sentence about the event - but a wrong
+    identifier is still caught.
+    """
     evidence = normalise(" ".join(quotes))
-    return all(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", evidence) for n in claim_numbers(statement))
+    context = normalise(" ".join(source_texts)) if source_texts else evidence
+    values_ok = all(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", evidence) for n in claim_numbers(statement))
+    ids_ok = all(normalise(i) in context for i in claim_identifiers(statement))
+    return values_ok and ids_ok
 
 
 def support_text(statement: str) -> str:
@@ -261,12 +290,14 @@ def assemble(question: str, output: QAOutput, hits: list[Hit],
     """Combine quote checks, number checks and support scores into the final answer."""
     history_wanted = asks_about_history(question)
     claims = []
+    sources = source_map(hits)
     for i, cl in enumerate(output.claims):
-        checked = [check_citation(c, hits) for c in cl.citations]
+        checked = [check_citation(c, sources) for c in cl.citations]
         valid = [c for c in checked if c.valid]
         valid_quotes = [c.quote for c in valid]
         cc = CheckedClaim(statement=cl.statement.strip(), citations=checked)
-        cc.numbers_ok = bool(valid_quotes) and numbers_supported(cc.statement, valid_quotes)
+        texts = [source_context(h) for h in hits if h.chunk.chunk_id in {c.chunk_id for c in valid}]
+        cc.numbers_ok = bool(valid_quotes) and numbers_supported(cc.statement, valid_quotes, texts)
         cc.support_score = None if support_scores is None else support_scores.get(i)
         if not valid_quotes:
             cc.reason = "no verified quote"
@@ -352,7 +383,7 @@ def finish_batch(questions: list[str], hits_list: list[list[Hit]], *, use_rerank
             if d["output"] is None or not d["output"].answerable:
                 continue
             for c_i, cl in enumerate(d["output"].claims):
-                quotes = [c.quote for c in (check_citation(x, d["hits"]) for x in cl.citations) if c.valid]
+                quotes = [c.quote for c in (check_citation(x, source_map(d["hits"])) for x in cl.citations) if c.valid]
                 if quotes:
                     pairs.append((support_text(cl.statement), " ".join(quotes)))
                     owners.append((d_i, c_i))
@@ -405,8 +436,15 @@ def audit_payload(result: QAResult, *, model: str, index_version: str, retrieval
 
 def answer_question(question: str, retriever, audit_log, *, model: str | None = None,
                     actor: str = "local-user") -> QAResult:
-    """Interactive path: one question, models loaded one after another."""
+    """Interactive path: screen the request, then one question, models loaded one after another."""
     model = model or config.LLM_MODEL
+    screen = screen_request(question)
+    if not screen.allowed:  # refused in code; no model is called
+        result = QAResult(question, f"refused_{screen.verdict}", screen.message, [], [])
+        result.audit = audit_log.append(actor, "sop_qa_refused", {
+            "question": question, "verdict": screen.verdict, "matched": screen.matched,
+            "message": screen.message, "prompt_version": PROMPT_VERSION})
+        return result
     t0 = time.perf_counter()
     cands = retriever.candidates([question])
     t1 = time.perf_counter()

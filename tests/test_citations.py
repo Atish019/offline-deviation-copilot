@@ -1,5 +1,5 @@
 from app.chunking import Chunk
-from app.qa import (ABSTAIN_TEXT, SCHEMA, Citation, Claim, QAOutput, assemble, check_citation,
+from app.qa import (ABSTAIN_TEXT, source_map, SCHEMA, Citation, Claim, QAOutput, assemble, check_citation,
                     claim_numbers, evidence_ok, normalise, numbers_supported, quote_in, schema_for,
                     support_text)
 from app.retrieve import Hit, rrf_fuse
@@ -23,6 +23,7 @@ TABLE = make_hit("8. Revision history\n\n| Version | Effective | Change |\n|---|
                  "| 2 | 2025-06-15 | Daily balance verification changed from one point to three points |",
                  section="8", heading="8. Revision history")
 HITS = [HOLD, CAPA, TABLE]
+SOURCES = source_map(HITS)
 
 
 def claim(statement, *cits):
@@ -32,17 +33,17 @@ def claim(statement, *cits):
 # --- quote verification ---
 
 def test_verbatim_quote_is_accepted_despite_case_and_spacing():
-    c = check_citation(Citation(source="S1", quote="The  lubricated blend shall be COMPRESSED within 48 hours"), HITS)
+    c = check_citation(Citation(source="S1", quote="The  lubricated blend shall be COMPRESSED within 48 hours"), SOURCES)
     assert c.valid and not c.reattributed and c.doc_id == "SOP-X" and c.section == "6.4"
 
 
 def test_paraphrased_quote_is_rejected():
-    c = check_citation(Citation(source="S1", quote="blend may be held for 72 hours"), HITS)
+    c = check_citation(Citation(source="S1", quote="blend may be held for 72 hours"), SOURCES)
     assert c.source_ok and not c.quote_ok
 
 
 def test_wrong_source_id_is_reattributed_when_quote_is_unambiguous():
-    c = check_citation(Citation(source="S1", quote="the effectiveness check is performed 3 months after implementation"), HITS)
+    c = check_citation(Citation(source="S1", quote="the effectiveness check is performed 3 months after implementation"), SOURCES)
     assert c.valid and c.reattributed and c.doc_id == "SOP-Y"
 
 
@@ -63,7 +64,7 @@ def test_table_pipes_do_not_count():
 
 
 def test_too_short_quote_proves_nothing():
-    assert not check_citation(Citation(source="S1", quote="48"), HITS).valid
+    assert not check_citation(Citation(source="S1", quote="48"), SOURCES).valid
 
 
 def test_normalise_unifies_dashes_and_markup():
@@ -143,3 +144,12 @@ def test_schema_only_allows_shown_source_ids():
 def test_rrf_rewards_agreement():
     fused = dict(rrf_fuse([["a", "b", "c"], ["b", "a", "d"]]))
     assert fused["a"] == fused["b"] > fused["c"] == fused["d"]
+
+
+def test_identifiers_must_be_in_the_cited_record_values_in_the_quote():
+    record = "Batch: MET-500-26496. Description: RH reached 53% at 06:15 on DH-02."
+    quote = ["RH reached 53% at 06:15"]
+    assert claim_numbers("During batch MET-500-26496, RH reached 53% at 06:15.") == ["53", "06", "15"]
+    assert numbers_supported("During batch MET-500-26496, RH reached 53% at 06:15.", quote, [record])
+    assert not numbers_supported("During batch MET-500-26999, RH reached 53% at 06:15.", quote, [record])
+    assert not numbers_supported("During batch MET-500-26496, RH reached 58% at 06:15.", quote, [record])

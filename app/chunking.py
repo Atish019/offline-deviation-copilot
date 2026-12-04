@@ -37,6 +37,8 @@ class Chunk:
     def label(self) -> str:
         """How the chunk is cited to a person: 'SOP-QA-001 v4, section 6.3',
         '21-CFR-211 § 211.192', 'EU-GMP-ANNEX-11 section 9'."""
+        if self.doc_type == "deviation":
+            return f"{self.doc_id} ({self.effective_date})"
         if self.doc_type == "SOP":
             return f"{self.doc_id} v{self.version}, section {self.section}"
         if self.doc_id.startswith("21-CFR"):

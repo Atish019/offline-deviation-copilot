@@ -62,25 +62,35 @@ def rrf_fuse(rankings: list[list[str]], k: int = config.RRF_K) -> list[tuple[str
 
 
 class Retriever:
-    def __init__(self, *, use_bm25: bool = True, use_reranker: bool = True):
+    def __init__(self, *, use_bm25: bool = True, use_reranker: bool = True,
+                 collection: str = index.COLLECTION, chunks: list[Chunk] | None = None,
+                 where: dict | None = None, effective_only: bool = True,
+                 query_instruction: str = config.QUERY_INSTRUCTION, top_k: int = config.TOP_K):
+        """Defaults search the controlled documents (effective versions only).
+
+        The same class searches the deviation history by passing its collection and chunks.
+        """
         self.use_bm25 = use_bm25
         self.use_reranker = use_reranker
-        self.pool = [c for c in index.load_chunks() if c.is_effective]
+        self.query_instruction = query_instruction
+        self.top_k = top_k
+        pool = chunks if chunks is not None else index.load_chunks()
+        self.pool = [c for c in pool if c.is_effective] if effective_only else list(pool)
+        self.where = where if where is not None else ({"status": "Effective"} if effective_only else None)
         self.by_id = {c.chunk_id: c for c in self.pool}
         self.bm25 = BM25Okapi([tokenize(c.embed_text()) for c in self.pool])
-        self.col = index.collection()
+        self.col = index.collection(collection)
         self.index_version = index.manifest()["index_version"]
 
     # Stage 1 - embedding model only
     def candidates(self, queries: list[str]) -> list[list[Hit]]:
-        prompts = [f"Instruct: {config.QUERY_INSTRUCTION}\nQuery: {q}" for q in queries]
+        prompts = [f"Instruct: {self.query_instruction}\nQuery: {q}" for q in queries]
         vectors = model_manager.embed(prompts)
         n = config.CANDIDATES_PER_RETRIEVER
         out = []
         for query, vec in zip(queries, vectors):
-            res = self.col.query(
-                query_embeddings=[vec], n_results=n, where={"status": "Effective"}
-            )
+            kwargs = {"where": self.where} if self.where else {}
+            res = self.col.query(query_embeddings=[vec], n_results=min(n, len(self.pool)), **kwargs)
             dense = [cid for cid in res["ids"][0] if cid in self.by_id]
             rankings = [dense]
             bm25: list[str] = []
@@ -89,7 +99,7 @@ class Retriever:
                 order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
                 bm25 = [self.pool[i].chunk_id for i in order[:n] if scores[i] > 0]
                 rankings.append(bm25)
-            keep = config.RERANK_POOL if self.use_reranker else config.TOP_K
+            keep = config.RERANK_POOL if self.use_reranker else self.top_k
             hits = []
             for cid, score in rrf_fuse(rankings)[:keep]:
                 hits.append(
@@ -106,7 +116,7 @@ class Retriever:
     # Stage 2 - cross-encoder only (Ollama emptied first by model_manager.reranker)
     def rerank(self, queries: list[str], candidate_lists: list[list[Hit]]) -> list[list[Hit]]:
         if not self.use_reranker:
-            return [hits[: config.TOP_K] for hits in candidate_lists]
+            return [hits[: self.top_k] for hits in candidate_lists]
         pairs = [(q, h.chunk.text) for q, hits in zip(queries, candidate_lists) for h in hits]
         with model_manager.reranker() as ce:
             scores = ce.predict(pairs, batch_size=16, show_progress_bar=False) if pairs else []
@@ -116,7 +126,7 @@ class Retriever:
             for h in hits:
                 h.rerank = float(scores[i])
                 i += 1
-            out.append(sorted(hits, key=lambda h: h.rerank, reverse=True)[: config.TOP_K])
+            out.append(sorted(hits, key=lambda h: h.rerank, reverse=True)[: self.top_k])
         return out
 
     def search(self, query: str) -> list[Hit]:
