@@ -35,3 +35,26 @@ LLM_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192}
 # How long Ollama keeps a model after a call. Short, because only one model
 # fits comfortably next to the app on 16 GB.
 KEEP_ALIVE = "2m"
+
+# --- Corpus and index ---
+SOP_DIR = DATA_DIR / "sops"
+REGULATION_DIR = DATA_DIR / "regulations"
+CHUNK_MAX_CHARS = 1800          # long regulation sections are split at paragraph breaks
+
+# --- Retrieval ---
+# qwen3-embedding expects an instruction on the query side only.
+QUERY_INSTRUCTION = (
+    "Given a question from a pharmaceutical QA investigator, "
+    "retrieve the SOP or GMP regulation passage that answers it"
+)
+CANDIDATES_PER_RETRIEVER = 20   # dense and BM25 each
+RRF_K = 60                      # standard reciprocal-rank-fusion constant
+RERANK_POOL = 12                # fused candidates sent to the cross-encoder
+TOP_K = 5                       # passages given to the LLM
+# Evidence gate: if the best reranker score is below this, abstain without calling
+# the LLM. Fixed BEFORE the first evaluation run; not tuned on the golden set.
+EVIDENCE_MIN_RERANK = 0.10
+MIN_QUOTE_CHARS = 8             # a citation quote shorter than this proves nothing
+
+# --- Audit trail ---
+AUDIT_DB = LOG_DIR / "audit.db"
