@@ -9,7 +9,11 @@ explicitly evict every Ollama model, and we free the reranker right after use.
 from __future__ import annotations
 
 import gc
+import json
+import logging
+import urllib.request
 from contextlib import contextmanager
+from functools import lru_cache
 from typing import Iterator
 
 import ollama
@@ -17,6 +21,24 @@ import ollama
 from app import config
 
 _client = ollama.Client(host=config.OLLAMA_HOST)
+
+
+@lru_cache(maxsize=8)
+def runtime_info(model: str) -> dict:
+    """Ollama version and the model's content digest, for the audit trail.
+
+    The digest identifies the exact weights, so an answer can be traced to them.
+    """
+    info = {"ollama_version": None, "model_digest": None}
+    try:
+        with urllib.request.urlopen(f"{config.OLLAMA_HOST}/api/version", timeout=5) as r:
+            info["ollama_version"] = json.load(r).get("version")
+        for m in _client.list().models:
+            if m.model == model:
+                info["model_digest"] = m.digest
+    except Exception as e:  # never block an answer on metadata; record why it is missing
+        info["error"] = repr(e)
+    return info
 
 
 def loaded_ollama_models() -> list[str]:
@@ -52,6 +74,12 @@ def reranker() -> Iterator["CrossEncoder"]:  # noqa: F821
     unload_ollama_models()
     import torch
     from sentence_transformers import CrossEncoder
+    from transformers.utils import logging as hf_logging
+
+    hf_logging.set_verbosity_error()  # hide the weight-loading bar
+    hf_logging.disable_progress_bar()
+    # sentence-transformers 6.3 passes its own deprecated `cache_dir` internally; not our call.
+    logging.getLogger("sentence_transformers").setLevel(logging.ERROR)
 
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = CrossEncoder(config.RERANK_MODEL, device=device)

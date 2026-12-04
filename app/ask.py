@@ -37,9 +37,14 @@ def main() -> None:
     r = answer_question(args.question, retriever, log, model=args.model)
 
     print(f"\n{r.answer}\n")
-    for c in r.citations:
-        mark = "OK " if c.valid else "REJECTED"
-        print(f"  [{mark}] {c.label or c.source}: \"{c.quote}\"")
+    for cl in r.claims:
+        verdict = "SUPPORTED" if cl.supported else f"DROPPED ({cl.reason})"
+        score = "" if cl.support_score is None else f", support {cl.support_score:.2f}"
+        print(f"  claim [{verdict}{score}]: {cl.statement}")
+        for c in cl.citations:
+            mark = "quote OK" if c.valid else "quote REJECTED"
+            moved = f" (model cited {c.source}, found here)" if c.reattributed else ""
+            print(f"      [{mark}] {c.label or c.source}{moved}: \"{c.quote}\"")
     print(f"\nstatus: {r.status}")
     print("retrieved:", ", ".join(f"{h.chunk.label} ({h.rerank:.3f})" if h.rerank is not None
                                    else h.chunk.label for h in r.hits))

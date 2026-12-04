@@ -12,6 +12,7 @@ index for traceability but are never returned.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -44,6 +45,7 @@ class Hit:
     def brief(self) -> dict:
         return {
             "chunk_id": self.chunk.chunk_id,
+            "chunk_sha256": hashlib.sha256(self.chunk.text.encode("utf-8")).hexdigest()[:16],
             "rrf": round(self.rrf, 5),
             "dense_rank": self.dense_rank,
             "bm25_rank": self.bm25_rank,

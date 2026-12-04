@@ -55,6 +55,9 @@ TOP_K = 5                       # passages given to the LLM
 # the LLM. Fixed BEFORE the first evaluation run; not tuned on the golden set.
 EVIDENCE_MIN_RERANK = 0.10
 MIN_QUOTE_CHARS = 8             # a citation quote shorter than this proves nothing
+# Claim support: the cross-encoder's own decision point (sigmoid 0.5 = "more likely
+# relevant than not"). Chosen as the model's natural boundary, not tuned on results.
+SUPPORT_MIN = 0.5
 
 # --- Audit trail ---
 AUDIT_DB = LOG_DIR / "audit.db"

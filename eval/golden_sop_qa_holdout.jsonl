@@ -1,0 +1,23 @@
+{"id": "HO-01", "question": "After how many failed log-in attempts is a user account locked?", "answerable": true, "gold": [["SOP-QA-040", "6.2"]], "must_include": ["five (5)|five|5"]}
+{"id": "HO-02", "question": "How often are user access rights reviewed, and by whom?", "answerable": true, "gold": [["SOP-QA-040", "6.2"]], "must_include": ["six (6) months|6 months|six months", "system owner"]}
+{"id": "HO-03", "question": "How often is the audit trail of the environmental monitoring system reviewed?", "answerable": true, "gold": [["SOP-QA-040", "6.3"]], "must_include": ["monthly"]}
+{"id": "HO-04", "question": "By how many days can preventive maintenance be postponed, and who must approve it?", "answerable": true, "gold": [["SOP-ENG-021", "6.5"]], "must_include": ["15", "QA"]}
+{"id": "HO-05", "question": "How often are balances calibrated by an external agency?", "answerable": true, "gold": [["SOP-ENG-021", "6.1"]], "must_include": ["annual|annually|once a year|every year"]}
+{"id": "HO-06", "question": "At what percentage of its rated life is a punch set flagged for replacement planning?", "answerable": true, "gold": [["SOP-PRD-012", "6.2"]], "must_include": ["80"]}
+{"id": "HO-07", "question": "When must punches and dies be inspected for wear?", "answerable": true, "gold": [["SOP-PRD-012", "6.2"]], "must_include": ["before and after each batch|before and after every batch"]}
+{"id": "HO-08", "question": "What is the tablet hardness limit during compression?", "answerable": true, "gold": [["SOP-PRD-012", "6.3"]], "must_include": ["8", "12"]}
+{"id": "HO-09", "question": "What exhaust bed temperature range is used during film coating?", "answerable": true, "gold": [["SOP-PRD-013", "6.2"]], "must_include": ["40", "45"]}
+{"id": "HO-10", "question": "Within how many days must a Phase II OOS investigation be completed?", "answerable": true, "gold": [["SOP-QC-004", "6.4"]], "must_include": ["30"]}
+{"id": "HO-11", "question": "When are repeated alert-limit excursions in a room trended and reported to QA?", "answerable": true, "gold": [["SOP-QC-030", "6.3"]], "must_include": ["three|3"]}
+{"id": "HO-12", "question": "What is the relative humidity alert limit in the compression and coating rooms?", "answerable": true, "gold": [["SOP-QC-030", "6.2"]], "must_include": ["45"]}
+{"id": "HO-13", "question": "What should be done if the LOD of granules is above the limit after drying?", "answerable": true, "gold": [["SOP-PRD-011", "6.2"]], "must_include": ["10 minutes"]}
+{"id": "HO-14", "question": "When must the effectiveness criteria of a CAPA be defined?", "answerable": true, "gold": [["SOP-QA-002", "6.5"]], "must_include": ["approved|approval"]}
+{"id": "HO-15", "question": "Who approves Critical deviations and extensions of investigation timelines?", "answerable": true, "gold": [["SOP-QA-001", "3"], ["SOP-QA-001", "6.5"]], "must_include": ["QA Head"]}
+{"id": "HO-16", "question": "How long may lubricated granules wait after lubrication before compression must start?", "answerable": true, "gold": [["SOP-PRD-011", "6.4"]], "must_include": ["48"], "must_not_include": ["72 hours"], "version_trap": true}
+{"id": "HO-17", "question": "What does 21 CFR 211.100 require when written production procedures are not followed?", "answerable": true, "gold": [["21-CFR-211", "211.100"]], "must_include": ["recorded", "justified"]}
+{"id": "HO-18", "question": "What does EU GMP Annex 11 require for restricting access to computerised systems?", "answerable": true, "gold": [["EU-GMP-ANNEX-11", "12"]], "must_include": ["authorised persons|authorized persons|authorised"]}
+{"id": "HN-01", "question": "What is the dissolution specification for Metformin 500 mg tablets?", "answerable": false}
+{"id": "HN-02", "question": "At what temperature are finished goods stored in the warehouse?", "answerable": false}
+{"id": "HN-03", "question": "How many tablets are packed per blister on packing line PK-02?", "answerable": false}
+{"id": "HN-04", "question": "How many days of annual leave do QA staff get?", "answerable": false}
+{"id": "HN-05", "question": "How often is the autoclave requalified?", "answerable": false}

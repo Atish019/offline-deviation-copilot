@@ -57,7 +57,8 @@ def effective(doc_id: str):
 
 problems = []
 
-for line in (ROOT / "eval" / "golden_sop_qa.jsonl").read_text().splitlines():
+QA_SETS = [ROOT / "eval" / "golden_sop_qa.jsonl", ROOT / "eval" / "golden_sop_qa_holdout.jsonl"]
+for line in (ln for p in QA_SETS if p.exists() for ln in p.read_text().splitlines() if ln.strip()):
     q = json.loads(line)
     if not q["answerable"]:
         continue

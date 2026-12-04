@@ -47,6 +47,11 @@ class Chunk:
     def is_effective(self) -> bool:
         return self.status == "Effective"
 
+    @property
+    def is_history(self) -> bool:
+        """A revision-history section: what changed in the past, not a current requirement."""
+        return "revision history" in self.heading.lower()
+
     def embed_text(self) -> str:
         return f"{self.title}\n{self.heading}\n{self.text}"
 
