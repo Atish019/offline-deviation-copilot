@@ -231,3 +231,44 @@ Expected to remain, stated before the run:
 - Support check misses kept as drops: NEW-008 4B ("lasted for 30 minutes starting at 16:00", 0.38), NEW-012 4B ("P1 and P2 were classified as Major", 0.02).
 - 4B's own errors (uncited "48 hours" and "12 months", an invented quote), so 4B may still fail `unsupported_claim_rate`; 9B stays the default.
 - NEW-016 now shows a wrong possible match. It is flagged as possible, and nothing follows from it automatically.
+
+## Run 5: after Change 5 (prompt `deviation_v3-bd5c516805`), 2026-12-05
+
+Runs: `eval/runs/20261205T054527Z_deviations_qwen35-9b`, `…062250Z_deviations_qwen35-4b`,
+`…063022Z_baseline` (Q&A: all criteria PASS on main and holdout, unchanged).
+
+| Gate | 9B main | 9B holdout (seen) | 9B **holdout-2** | 4B main | 4B holdout (seen) | 4B **holdout-2** |
+|---|---|---|---|---|---|---|
+| similar_case_precision_at_3 (≥ 0.70) | 0.863 | **0.667** | **0.69** | 0.863 | **0.667** | **0.69** |
+| novel_case_abstains (= 1.00) | 1.0 | 1.0 | **0.0** | 1.0 | 1.0 | **0.0** |
+| recurrence_rule_applied (≥ 0.80) | 1.0 | 1.0 | 0.8 | 1.0 | 1.0 | 0.8 |
+| unsupported_claim_rate (≤ 0.05) | 0.0 | 0.0 | 0.018 | **0.094** | **0.053** | 0.033 |
+| governing_sop_hit (≥ 0.80) | 0.941 | **0.714** | 0.857 | 0.941 | 0.857 | 0.857 |
+| schema_valid_after_one_retry (= 1.00) | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+
+Against Run 4 (9B): main P@3 0.824 → 0.863, unsupported 0.031 → 0.0, governing 0.882 → 0.941;
+holdout-1 P@3 0.476 → 0.667, governing 0.571 → 0.714, unsupported 0.036 → 0.0. Holdout-1 was read
+while designing Change 5, so these gains are not evidence of generalisation. **Holdout-2 is the
+independent result**: three gates fail on it.
+
+Holdout-2 cases, read after the run:
+
+| Case | Result | Cause |
+|---|---|---|
+| H2-004 late e-signatures | No case shown (none ≥ 0.50; 4 true cases in history), so no recurrence floor: Minor vs label Major | **Retrieval.** "Entries signed later as a group" is not matched to the history's wording |
+| H2-003 filter sleeve | Confirmed match DEV-2025-016 (0.81, correct pattern) but the 2026-08-01 case is not shown, so recurrence is missed; the model still suggested Major | **Retrieval**, second true case below 0.50 |
+| H2-008 colour variation | Three possible matches, all wrong; the true DEV-2025-008 is 5th (0.547). Model suggested Major, label Minor | **Ranking**; the over-classification is the model's own (nothing in code raised it) |
+| H2-005 novel (contractor shoes) | No case shown (correct), but both models cite SOP-PRD-012 6.5 (compression room temperature and RH) as governing, instead of "no specific procedure" | **Model.** A real section about the room, not about gowning. The citation is verbatim and valid, so the verifier cannot catch a wrong choice of section; the investigator must |
+| H2-001, H2-002, H2-003 (9B) | 6M differs from QA's category of the shown similar cases | **Model**; the category note fired in all three, as designed. 4B got all eight right |
+| H2-006, H2-007 | Correct throughout (H2-007 Critical with the recurrence) | |
+
+4B's unsupported items on main are mostly its own: it states numbers that are not in the quote it
+cites (NEW-004 "52 hours", NEW-006 "40–45 °C", NEW-014 "1.5%"). Those are correct drops; 9B stays
+the default.
+
+**Iteration stops here.** Each change-and-run cycle costs about two hours, and holdout-2 has now
+been read too, so a Change 6 aimed at these cases would be tuning on its own test. The failures
+above are reported as known limitations, not fixed:
+- Similar-case retrieval misses events worded unlike the history (H2-004, H2-003, H2-008, HD-002, NEW-018). Mitigation in the product: the investigator sees "no close match" and decides; the recurrence floor is never applied silently in either direction.
+- The model can pick a real but wrong SOP section (H2-005). The verifier proves a quote exists, not that the section is the right one; review by QA remains required (SOP-QA-001 6.8.2).
+- 9B's 6M category disagrees with QA's precedent on some cases; the category note makes it visible.
