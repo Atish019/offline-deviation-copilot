@@ -82,7 +82,8 @@ for line in (ln for p in QA_SETS if p.exists() for ln in p.read_text().splitline
 
 history_labels = {(h["_eval"]["pattern"] or h["_eval"]["scenario"])
                   for h in map(json.loads, (ROOT / "data" / "deviations" / "history.jsonl").read_text().splitlines())}
-DEV_SETS = [("golden_deviations.jsonl", "new_cases.jsonl"), ("golden_deviations_holdout.jsonl", "new_cases_holdout.jsonl")]
+DEV_SETS = [("golden_deviations.jsonl", "new_cases.jsonl"), ("golden_deviations_holdout.jsonl", "new_cases_holdout.jsonl"),
+            ("golden_deviations_holdout2.jsonl", "new_cases_holdout2.jsonl")]
 for golden_name, cases_name in DEV_SETS:
     case_ids = {json.loads(ln)["id"] for ln in (ROOT / "data" / "deviations" / cases_name).read_text().splitlines() if ln.strip()}
     for line in (ROOT / "eval" / golden_name).read_text().splitlines():
