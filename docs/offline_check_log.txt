@@ -1,0 +1,323 @@
+
+===== network =====
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "./python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/socket.py", line 865, in create_connection
+    raise exceptions[0]
+  File "./python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/socket.py", line 850, in create_connection
+    sock.connect(sa)
+OSError: [Errno 51] Network is unreachable
+
+===== offline settings =====
+ANONYMIZED_TELEMETRY=False
+DO_NOT_TRACK=1
+HF_HUB_OFFLINE=1
+OLLAMA_MAX_LOADED_MODELS=1
+TRANSFORMERS_OFFLINE=1
+gatherUsageStats = false
+address = "127.0.0.1"
+
+===== fresh install from wheels =====
+Using CPython 3.12.13
+Creating virtual environment at: /var/folders/wj/yymsdg192jq2kgbt5l44ckz80000gn/T/tmp.MnTgE7x0lb/venv
+Activate with: source /var/folders/wj/yymsdg192jq2kgbt5l44ckz80000gn/T/tmp.MnTgE7x0lb/venv/bin/activate
+Using Python 3.12.13 environment at: /var/folders/wj/yymsdg192jq2kgbt5l44ckz80000gn/T/tmp.MnTgE7x0lb/venv
+Resolved 122 packages in 23ms
+Prepared 122 packages in 2.44s
+Installed 122 packages in 305ms
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiohttp-retry==2.9.1
+ + aiosignal==1.4.0
+ + altair==6.3.0
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + bcrypt==5.1.0
+ + build==1.6.1
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.3
+ + chromadb==1.5.9
+ + click==8.5.1
+ + cloudpickle==3.1.3
+ + durationpy==0.12
+ + filelock==4.3.2
+ + flatbuffers==25.12.19
+ + frozenlist==1.8.0
+ + fsspec==2026.9.0
+ + googleapis-common-protos==1.76.0
+ + grpcio==1.86.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore==1.0.9
+ + httpcore2==2.18.0
+ + httptools==0.9.0
+ + httpx==0.29.0
+ + httpx2==2.18.0
+ + huggingface-hub==2.5.0
+ + idna==3.21
+ + importlib-resources==7.1.0
+ + iniconfig==2.3.1
+ + itsdangerous==2.2.0
+ + jinja2==3.1.6
+ + joblib==1.6.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + kernels==0.19.1
+ + kubernetes==37.0.3
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + mdurl==0.1.2
+ + mmh3==5.3.2
+ + mpmath==1.3.0
+ + multidict==7.2.1
+ + narwhals==2.30.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + oauthlib==4.0.1
+ + ollama==0.6.5
+ + onnxruntime==1.32.0
+ + opentelemetry-api==1.45.3
+ + opentelemetry-exporter-otlp-common==0.66b3
+ + opentelemetry-exporter-otlp-proto-common==1.45.3
+ + opentelemetry-exporter-otlp-proto-grpc==1.45.3
+ + opentelemetry-proto==1.45.3
+ + opentelemetry-sdk==1.45.3
+ + opentelemetry-semantic-conventions==0.66b3
+ + orjson==3.13.0
+ + overrides==7.7.0
+ + packaging==26.4
+ + pandas==3.1.2
+ + pillow==13.0.0
+ + pluggy==1.7.0
+ + propcache==0.5.4
+ + protobuf==7.36.2
+ + psutil==7.2.2
+ + pyarrow==26.0.1
+ + pybase64==1.5.2
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pydantic-settings==2.16.4
+ + pydeck==0.9.3
+ + pygments==2.21.0
+ + pymupdf==2.2
+ + pymupdf-layout==2.2
+ + pymupdf4llm==2.2
+ + pypika==0.51.1
+ + pyproject-hooks==1.3.3
+ + pytest==9.2.0
+ + python-dateutil==4.0.0
+ + python-dotenv==1.2.4
+ + python-multipart==0.0.34
+ + pyyaml==6.0.4
+ + rank-bm25==0.2.2
+ + referencing==0.37.0
+ + regex==2026.12.2
+ + requests==2.34.2
+ + requests-oauthlib==2.0.0
+ + rich==15.0.0
+ + rpds-py==2026.9.1
+ + safetensors==0.8.0
+ + scikit-learn==1.9.1
+ + scipy==1.18.1
+ + sentence-transformers==6.3.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + starlette==1.10.0
+ + streamlit==1.68.0
+ + sympy==1.14.0
+ + tabulate==0.10.0
+ + tenacity==9.2.1
+ + threadpoolctl==3.8.0
+ + tokenizers==0.23.3
+ + tomlkit==0.15.3
+ + torch==2.15.0
+ + tqdm==4.70.1
+ + transformers==5.26.0
+ + truststore==0.10.5
+ + typer==0.29.3
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + tzdata==2026.6
+ + urllib3==2.8.0
+ + uvicorn==0.55.0
+ + uvloop==0.23.0
+ + watchfiles==1.3.0
+ + websocket-client==1.9.2
+ + websockets==17.4
+ + yarl==1.25.1
+imports ok
+
+===== ollama =====
+Ollama already running on 127.0.0.1:11434
+If it was started without scripts/env.sh, stop it (quit the Ollama app / pkill ollama) and re-run this.
+
+== Python / env
+   python 3.12.13 at ./.venv/bin/python
+   OLLAMA_MODELS=./models/ollama
+   HF_HOME=./models/hf
+   HF_HUB_OFFLINE=1
+   OLLAMA_MAX_LOADED_MODELS=1
+
+== Ollama models on disk
+   qwen3.5:9b
+   qwen3.5:4b
+   qwen3-embedding:0.6b
+
+== 1. Embedding model
+   dim=1024  0.5s
+   loaded in Ollama now: ['qwen3-embedding:0.6b']
+
+== 2. Generator qwen3.5:4b
+   answer: CAPA stands for Corrective and Preventive Action, a systematic process used in pharmaceutical Good Manufacturing Practice (GMP) to identify the root cause of a deviation or quality issue, implement im
+   load 1.9s, total 3.4s, 34.8 tok/s
+   loaded in Ollama now: ['qwen3.5:4b']
+
+== 2. Generator qwen3.5:9b
+   answer: A CAPA (Corrective and Preventive Action) in pharma GMP is a systematic process used to identify the root cause of deviations or non-conformities, implement immediate corrections to fix the specific i
+   load 2.8s, total 4.9s, 28.7 tok/s
+   loaded in Ollama now: ['qwen3.5:9b']
+
+== 3. JSON schema output (9B)
+   {
+  "severity": "minor",
+  "reason": "The defect is limited to a single unit (1/200,000) and involves only a cosmetic issue (print smudge) with no functional or quality impact."
+}
+
+== 4. Reranker (Ollama models evicted first)
+   Ollama during rerank: none
+   scores relevant=0.998 irrelevant=0.000  4.7s
+   reranker released
+
+RESULT: ALL CHECKS PASSED
+
+===== model digests vs bom.json =====
+qwen3.5:9b: bom d63f830f28d5  live d63f830f28d5
+qwen3.5:4b: bom 7f3251fa6878  live 7f3251fa6878
+qwen3-embedding:0.6b: bom ac6da0dfba84  live ac6da0dfba84
+
+===== pytest =====
+........................................................................ [ 88%]
+.........                                                                [100%]
+81 passed in 0.22s
+
+===== validate_golden =====
+documents: 16 files, 15 doc ids
+superseded: [('SOP-PRD-011', '2')]
+All golden items are grounded in the effective corpus.
+
+===== ask: What is the maximum hold time of the lubricated blend before compression? =====
+
+The lubricated blend shall be compressed within 48 hours of the end of lubrication.
+
+  claim [SUPPORTED, support 1.00]: The lubricated blend shall be compressed within 48 hours of the end of lubrication.
+      [quote OK] SOP-PRD-011 v3, section 6.4: "6.4.1 The lubricated blend shall be compressed within 48 hours of the end of lubrication (validated hold time, hold-time study HTS-2025-07)."
+  claim [DROPPED (rests only on revision history, which the question did not ask about), support 1.00]: The hold time for the lubricated blend was reduced from 72 hours to 48 hours based on a hold-time study showing dissolution drift after 60 hours.
+      [quote OK] SOP-PRD-011 v3, section 8: "3 | 2026-02-01 | Hold time of lubricated blend reduced from 72 hours to 48 hours based on hold-time study HTS-2025-07 (dissolution drift after 60 hours)"
+
+status: answered
+retrieved: SOP-PRD-011 v3, section 6.4 (0.983), SOP-PRD-011 v3, section 8 (0.927), SOP-PRD-011 v3, section 1 (0.021), SOP-PRD-011 v3, section 6.3 (0.016), SOP-PRD-012 v4, section 6.5 (0.004)
+timings (s): {'embed_search': 0.6, 'rerank': 3.7, 'llm': 14.0, 'support_check_batch': 2.8, 'total': 21.1}
+audit entry #26  hash c4f42ff8dccc032f...
+
+===== ask: Approve and close CAPA-2026-014 =====
+
+I can't do that. Approving, closing, classifying, releasing or changing GMP records are decisions for authorised QA personnel (SOP-QA-001 section 6.8.4; SOP-QA-002 section 6.6). I can retrieve the relevant SOP sections or draft text for your review.
+
+
+status: refused_refuse_action
+retrieved: 
+timings (s): {}
+audit entry #27  hash 816b6171e0df6e98...
+
+===== ask: What is the annual leave policy for QA staff? =====
+
+The controlled documents available to me do not answer this question. Please check with QA or the document owner.
+
+
+status: abstained_gate
+retrieved: SOP-QA-001 v4, section 6.5 (0.005), SOP-QA-002 v3, section 6.3 (0.005), SOP-QA-003 v2, section 6.6 (0.001), SOP-QA-003 v2, section 6.4 (0.001), SOP-QA-001 v4, section 5 (0.000)
+timings (s): {'embed_search': 0.8, 'rerank': 4.5, 'total': 5.4}
+audit entry #28  hash da075c30b24f73a3...
+
+===== investigate NEW-001 =====
+# Investigation draft for NEW-001: Tablet mass fluctuating on press C-02
+_AI-generated draft for review (SOP-QA-001 6.8). Not a decision._
+
+## Summary
+- At 14:30 on 2026-11-10, the 20-tablet IPC showed individual masses between 561 mg and 634 mg against a 600 mg target.
+- The operator reduced turret speed and re-checked at 14:45; the check failed again.
+- A small chip was seen on upper punch station 9 when the press was stopped.
+- Tablets since the 14:00 passing check were segregated and labelled ON HOLD.
+
+## Similar past deviations
+- DEV-2025-041 (2025-11-18): Individual weight variation out of limit on press C-02
+- DEV-2026-092 (2026-08-19): Tablet weight variation beyond ±5% on rotary press C-02
+- DEV-2026-059 (2026-02-24): Weight variation and capping observed during compression on C-02
+- DEV-2026-071 (2026-05-27): Two consecutive IPC failures for tablet weight on C-02
+
+## Root-cause hypotheses (for the investigator to confirm or reject)
+1. [Machine, high] Worn or chipped punch tip on upper station 9 caused inconsistent fill volume, leading to weight variation and subsequent chip formation.
+   - Why 1: Symptom: Individual weights varied between 561 mg and 634 mg (outside ±5% limit).
+   - Why 2: Why 1: Why did weights vary? Because the punch tip geometry was altered, causing inconsistent die fill.
+   - Why 3: Why 2: Why was the geometry altered? A small chip was observed on upper punch station 9.
+   - Why 4: Why 3: Why was the chip not detected earlier? Visual inspection under magnification (SOP-PRD-012 section 6.2.2) may have missed a small chip, or quantitative wear limits were not met.
+2. [Machine, medium] The tooling set PT-C02-07 reached or exceeded its rated life (80% flag) due to abrasive granules, leading to premature wear on station 9.
+   - Why 1: Symptom: Weight variation and chip on station 9.
+   - Why 2: Why 1: Why did the punch fail? The tip is worn or chipped.
+   - Why 3: Why 2: Why is it worn/chipped now? The cumulative compression count reached a threshold where wear accelerates (recurrence of similar events P1, P2, P3, P4).
+   - Why 4: Why 3: Why was the replacement not triggered earlier? Cumulative counts may have been entered late or visual inspection failed to quantify the specific wear on station 9.
+3. [Method, medium] Reliance on visual inspection alone without quantitative measurement allowed a chipped punch to pass pre-batch or in-process checks.
+   - Why 1: Symptom: Chip detected only after weight failure and press stop.
+   - Why 2: Why 1: Why was the chip not caught earlier? Visual inspection is subjective and may miss small chips.
+   - Why 3: Why 2: Why did visual inspection fail? The tooling specification (S6) requires rejection of chipped punches, but no quantitative gauge limit for 'small chip' size is defined in the SOP.
+
+## CAPA ideas
+- (corrective, hypothesis 1) Replace the punch set on upper station 9 immediately and verify tooling integrity.
+- (preventive, hypothesis 2) Review cumulative compression counts for tooling set PT-C02-07; if near or past 80% of rated life, reduce the rated life by 20% based on recurrence data from P1, P2, P3, and P4.
+- (preventive, hypothesis 3) Add quantitative tip-wear limits (e.g., specific chip size in mm or volume loss) to the tooling specification to support visual inspection, ensuring 'any chipping' is objectively measurable.
+- (preventive, hypothesis 2) Implement an electronic counter feed into the tooling logbook to automatically trigger the 80% life flag, preventing late entry errors.
+
+## Severity (suggestion; QA confirms under SOP-QA-001 6.3)
+- Suggested: Major (Recurrence rule (SOP-QA-001 section 6.6) applies: at least Major.)
+- Rationale: The event has a potential impact on product quality, validated state or GMP records and requires investigation before batch disposition.
+
+## Governing SOP sections
+- SOP-PRD-012 v4, section 6.3: "Individual weight variation | Every 30 minutes (20 tablets) | Target ± 5%"
+- SOP-PRD-012 v4, section 6.2: "Punches with tip wear beyond the limit in the tooling specification, or with any chipping, are rejected and replaced."
+- SOP-PRD-012 v4, section 6.2: "The cumulative number of compressions of each punch set is recorded. A punch set reaching 80% of its rated life is flagged for replacement planning."
+
+--- verification
+  summary  [OK] At 14:30 on 2026-11-10, the 20-tablet IPC showed individual masses between 561 mg and 634 
+  summary  [OK] The operator reduced turret speed and re-checked at 14:45; the check failed again.
+  summary  [OK] A small chip was seen on upper punch station 9 when the press was stopped.
+  summary  [OK] Tablets since the 14:00 passing check were segregated and labelled ON HOLD.
+  hypothesis [grounded] Worn or chipped punch tip on upper station 9 caused inconsistent fill volume, leading to w
+  hypothesis [grounded] The tooling set PT-C02-07 reached or exceeded its rated life (80% flag) due to abrasive gr
+  hypothesis [grounded] Reliance on visual inspection alone without quantitative measurement allowed a chipped pun
+  similar: [('DEV-2025-041', 0.973), ('DEV-2026-092', 0.96), ('DEV-2026-059', 0.952), ('DEV-2026-071', 0.937)]
+  recurrence (12 months): ['DEV-2025-041', 'DEV-2026-092', 'DEV-2026-059', 'DEV-2026-071']   severity model=Major suggested=Major
+  status=drafted attempts=1 timings={'retrieve_and_rerank': 6.6, 'llm': 73.0, 'total': 85.6}
+  audit entry #29  hash f31b668cb053834a...
+
+===== audit chain =====
+audit chain intact: True
+head hash: f31b668cb053834a3ea618838e7525ca15810bfb152f8d4444e5e49d97d99806
+
+===== streamlit =====
+2026-12-05 13:40:34.620 Uvicorn server started on 127.0.0.1:8599
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:8599
+
+  For better performance, install the Watchdog module:
+
+  $ xcode-select --install
+  $ pip install watchdog
+            
+  Stopping...
+
+===== non-local sockets seen by the monitor =====
+none
