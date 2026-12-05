@@ -251,6 +251,16 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 # Identifiers such as batch MET-500-26496, equipment DH-02, lot L-58213, study HTS-2025-07.
 _IDENTIFIER = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
+# Source tags of the deviation prompt (C0, P1, S12, R0): names of sources, not values.
+_SOURCE_TAG = re.compile(r"\b(?:C0|R0|P\d{1,2}|S\d{1,2})\b")
+# A time of day (01:00, 7:15, 23:59): when an event happened, like a date.
+_TIME = re.compile(r"(?<!\d)(?<!\d:)([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d)")  # not inside 10:20:30
+
+
+def find_times(text: str) -> tuple[list[tuple[int, int]], str]:
+    """Times of day as (hour, minute), and the text with them blanked out."""
+    found = [(int(m[1]), int(m[2])) for m in _TIME.finditer(text)]
+    return found, _TIME.sub(" ", text)
 
 
 _MONTH = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
@@ -311,17 +321,22 @@ def claim_dates(statement: str) -> list[tuple]:
     return find_dates(_REFERENCE.sub(" ", _plain(statement)))[0]
 
 
+def claim_times(statement: str) -> list[tuple[int, int]]:
+    return find_times(_plain(statement))[0]
+
+
 def claim_numbers(statement: str, known_phrases: list[str] | tuple = ()) -> list[str]:
     """Measured values in a claim.
 
-    Not counted: document references, identifiers, dates, and `known_phrases` - names that
-    are fields of a cited record (area "Granulation Suite 2", product "Paracetamol 500 mg
-    tablets"). Those are checked against the cited source instead, not against the quote.
+    Not counted: document references, source tags (P1, S3), identifiers, dates, times of day,
+    and `known_phrases` - names that are fields of a cited record (area "Granulation Suite 2",
+    product "Paracetamol 500 mg tablets"). Those are checked against the cited source instead,
+    not against the quote; source tags are not checked at all.
     """
-    text = _plain(statement)
+    text = _SOURCE_TAG.sub(" ", _plain(statement))
     for phrase in sorted(known_phrases, key=len, reverse=True):
         text = re.sub(re.escape(phrase), " ", text, flags=re.IGNORECASE)
-    text = find_dates(_REFERENCE.sub(" ", text))[1]
+    text = find_times(find_dates(_REFERENCE.sub(" ", text))[1])[1]
     return _NUMBER.findall(_IDENTIFIER.sub(" ", text))
 
 
@@ -335,9 +350,9 @@ def numbers_supported(statement: str, quotes: list[str], source_texts: list[str]
     """Every value must be in the quotes; identifiers, dates and record fields in the cited sources.
 
     A value (48 hours, 53%) has to be inside the quoted evidence. An identifier (batch,
-    equipment, lot), a date, or a field of a cited record (area, product) only has to occur
-    in the cited source, so a claim may name the batch or the date while quoting the
-    sentence about the event. A wrong identifier, date or area is still caught.
+    equipment, lot), a date, a time of day, or a field of a cited record (area, product) only
+    has to occur in the cited source, so a claim may name the batch, date or time while quoting
+    the sentence about the event. A wrong identifier, date, time or area is still caught.
     """
     evidence = normalise(" ".join(quotes))
     raw_context = " ".join(source_texts) if source_texts else " ".join(quotes)
@@ -348,7 +363,9 @@ def numbers_supported(statement: str, quotes: list[str], source_texts: list[str]
     ids_ok = all(normalise(i) in context for i in claim_identifiers(statement))
     context_dates = find_dates(_plain(raw_context))[0]
     dates_ok = all(date_in(d, context_dates) for d in claim_dates(statement))
-    return values_ok and ids_ok and dates_ok
+    context_times = set(find_times(_plain(raw_context))[0])
+    times_ok = all(t in context_times for t in claim_times(statement))
+    return values_ok and ids_ok and dates_ok and times_ok
 
 
 def support_text(statement: str) -> str:

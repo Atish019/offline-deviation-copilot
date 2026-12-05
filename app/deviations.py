@@ -17,6 +17,8 @@ from app.chunking import Chunk
 HISTORY_PATH = config.DATA_DIR / "deviations" / "history.jsonl"
 NEW_CASES_PATH = config.DATA_DIR / "deviations" / "new_cases.jsonl"
 HOLDOUT_CASES_PATH = config.DATA_DIR / "deviations" / "new_cases_holdout.jsonl"
+HOLDOUT2_CASES_PATH = config.DATA_DIR / "deviations" / "new_cases_holdout2.jsonl"
+CASE_SETS = {"main": NEW_CASES_PATH, "holdout": HOLDOUT_CASES_PATH, "holdout2": HOLDOUT2_CASES_PATH}
 HISTORY_COLLECTION = "deviation_history"
 
 
@@ -33,9 +35,13 @@ def load_history() -> list[dict]:
     return _load(HISTORY_PATH)
 
 
-def load_new_cases(*, holdout: bool = False) -> list[dict]:
-    """The new (open) cases to investigate; holdout=True loads the second, later-written set."""
-    return _load(HOLDOUT_CASES_PATH if holdout else NEW_CASES_PATH)
+def load_new_cases(which: str = "main") -> list[dict]:
+    """The new (open) cases to investigate: "main", or the later-written "holdout" / "holdout2" sets."""
+    return _load(CASE_SETS[which])
+
+
+def load_all_new_cases() -> list[dict]:
+    return [c for which in CASE_SETS for c in load_new_cases(which)]
 
 
 def event_text(rec: dict) -> str:
@@ -76,7 +82,18 @@ def as_chunk(rec: dict) -> Chunk:
 def _source_path(rec: dict) -> Path:
     if "root_cause" in rec:
         return HISTORY_PATH
-    return HOLDOUT_CASES_PATH if rec["id"].startswith("HD-") else NEW_CASES_PATH
+    if rec["id"].startswith("HD-"):
+        return HOLDOUT_CASES_PATH
+    return HOLDOUT2_CASES_PATH if rec["id"].startswith("H2-") else NEW_CASES_PATH
+
+
+_LINKED = re.compile(r"([A-Z0-9]+(?:-[A-Z0-9]+)+) section (\d+(?:\.\d+)*)")
+
+
+def linked_sections(text: str) -> list[tuple[str, str]]:
+    """The SOP sections QA linked when it closed a past deviation (its "Linked SOP:" line)."""
+    line = next((ln for ln in text.splitlines() if ln.startswith("Linked SOP:")), "")
+    return _LINKED.findall(line)
 
 
 _HEADER = re.compile(r"Area: (?P<area>[^\n]+?)\. Equipment: [^\n]+?\. Product: (?P<product>[^\n]+?)\. Batch:")

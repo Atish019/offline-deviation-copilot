@@ -65,6 +65,13 @@ SIMILAR_TOP_K = 5               # past cases shown to the model and the investig
 # scripts/calibrate_similarity.py on development data only (hand-written rewrites of history
 # records), never on the new or holdout cases.
 SIMILAR_MIN = 0.75              # eval/calibration_similarity.json: on hand-written rewrites P 0.855, R 0.779 (v1: 0.90, chosen on the templated history, R 0.588 on rewrites)
+# Only when no past case reaches SIMILAR_MIN, cases at or above this score are shown as
+# "possible matches" for the investigator to confirm. They do not trigger the recurrence floor
+# in code; R0 states what follows if QA confirms one. Same development data, rule: the highest
+# threshold that keeps recall >= 0.90 on the rewrites (scripts/calibrate_similarity.py). On the
+# 18 main cases, possible matches beside a confirmed one were mostly wrong (4 of 5), hence
+# "only when none is confirmed".
+SIMILAR_POSSIBLE_MIN = 0.50     # rewrites: recall 0.926, precision 0.677. Shown only: no floor, no linked sections
 RECURRENCE_WINDOW_DAYS = 365    # SOP-QA-001 section 6.6: previous 12 months
 # Sections that govern EVERY deviation draft, given to the model whatever the search finds:
 # the classification definitions and the recurrence rule. The CAPA rule for recurring

@@ -2,12 +2,14 @@
 
 Sets: main = 18 cases (eval/golden_deviations.jsonl); holdout = 8 cases
 (eval/golden_deviations_holdout.jsonl), written and frozen after the first evaluation and
-before any change made in response to it (see eval/CHANGELOG.md, change 4).
+before any change made in response to it (see eval/CHANGELOG.md, change 4); holdout2 = 8 cases
+(eval/golden_deviations_holdout2.jsonl), written and frozen after run 4, before change 5.
 
 Metric definitions (fixed before the first run, 2026-12-05):
 
 - similar_case_precision_at_3: for cases with expected_similar set, the number of shown
-  similar cases among the first 3 that carry the expected pattern/scenario label, divided by
+  past cases (confirmed similar, or since change 5 possible matches when none is confirmed)
+  among the first 3 that carry the expected pattern/scenario label, divided by
   min(3, number of such cases in the history dated on or before the event). Labels come
   from the history's `_eval` block, read here for scoring only.
 - novel_case_abstains: for cases with expected_similar = null, no similar case is shown AND
@@ -24,11 +26,12 @@ Metric definitions (fixed before the first run, 2026-12-05):
   failed verification (no verified quote, value not in quote, identifier not in source, or
   for summary/rationale a support score below SUPPORT_MIN).
 - governing_sop_hit: share of cases with gold SOP sections where at least one verified
-  citation anywhere in the draft matches a gold section. Reported twice: counting all
-  sections, and counting only sections found by search (not the always-provided ones).
+  citation anywhere in the draft matches a gold section. Reported three ways: counting all
+  sections; without the always-provided ones; and (search_only) also without the sections
+  added because QA linked them in a shown past case (change 5).
 
 Run:
-  python -m scripts.eval_deviations                     # baseline (9B), main + holdout
+  python -m scripts.eval_deviations                     # baseline (9B), all three sets
   python -m scripts.eval_deviations --model qwen3.5:4b
   python -m scripts.eval_deviations --set holdout
 """
@@ -51,7 +54,8 @@ from app.deviations import HISTORY_PATH, days_between, governing_retriever, hist
 
 ROOT = config.PROJECT_ROOT
 GOLDEN = {"main": ROOT / "eval" / "golden_deviations.jsonl",
-          "holdout": ROOT / "eval" / "golden_deviations_holdout.jsonl"}
+          "holdout": ROOT / "eval" / "golden_deviations_holdout.jsonl",
+          "holdout2": ROOT / "eval" / "golden_deviations_holdout2.jsonl"}
 CRITERIA = ROOT / "eval" / "acceptance_criteria.yaml"
 RUNS = ROOT / "eval" / "runs"
 
@@ -100,16 +104,16 @@ def all_citations(r: dict) -> list[dict]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=config.LLM_MODEL)
-    p.add_argument("--set", choices=["main", "holdout", "both"], default="both")
+    p.add_argument("--set", choices=[*GOLDEN, "all"], default="all")
     p.add_argument("--limit", type=int, help="smoke test on the first N cases of each set (not a real result)")
     args = p.parse_args()
 
-    sets = ["main", "holdout"] if args.set == "both" else [args.set]
+    sets = list(GOLDEN) if args.set == "all" else [args.set]
     golden, set_of, cases = {}, {}, []
     for name in sets:
         g_set = {g["id"]: g for g in (json.loads(ln) for ln in GOLDEN[name].read_text().splitlines() if ln.strip())}
         golden |= g_set
-        picked = [c for c in load_new_cases(holdout=name == "holdout") if c["id"] in g_set][: args.limit or None]
+        picked = [c for c in load_new_cases(name) if c["id"] in g_set][: args.limit or None]
         cases += picked
         set_of |= {c["id"]: name for c in picked}
     raw_history = [json.loads(ln) for ln in HISTORY_PATH.read_text().splitlines() if ln.strip()]
@@ -139,7 +143,7 @@ def main() -> None:
                         and days_between(h["date_occurred"], case["date_occurred"]) >= 0]
         truth_recurrent = any(days_between(h["date_occurred"], case["date_occurred"]) <= config.RECURRENCE_WINDOW_DAYS
                               for h in relevant_all)
-        shown3 = r.similar_ids[:3]
+        shown3 = r.shown_ids[:3]
         rows.append(r.to_dict() | {
             "set": set_of[case["id"]],
             "golden": g,
@@ -147,7 +151,8 @@ def main() -> None:
             "relevant_in_history": len(relevant_all),
             "truth_recurrent": truth_recurrent,
         })
-        print(f"  {case['id']}  {r.status:12} similar={shown3} recurrence={r.context.prior_in_window != []} "
+        tag = "similar" if r.similar_ids else ("possible" if r.shown_ids else "similar")
+        print(f"  {case['id']}  {r.status:12} {tag}={shown3} recurrence={r.context.prior_in_window != []} "
               f"6M={r.category_6m} sev={r.severity_suggested} (label {g['severity']})", flush=True)
 
     with (out_dir / "results.jsonl").open("w", encoding="utf-8") as f:
@@ -165,7 +170,7 @@ def main() -> None:
     summary = {
         "model": args.model, "runtime": model_manager.runtime_info(args.model), "prompt_version": PROMPT_VERSION,
         "index_version": sop_r.index_version, "majority_class_from_history": majority,
-        "thresholds": {"similar_min": config.SIMILAR_MIN, "evidence_min_rerank": config.EVIDENCE_MIN_RERANK,
+        "thresholds": {"similar_min": config.SIMILAR_MIN, "similar_possible_min": config.SIMILAR_POSSIBLE_MIN, "evidence_min_rerank": config.EVIDENCE_MIN_RERANK,
                        "support_min": config.SUPPORT_MIN},
         "sets": per_set,
         "stage_seconds": {"retrieve_and_rerank": round(t1 - t0, 1), "draft_and_support": round(t2 - t1, 1)},
@@ -196,9 +201,11 @@ def compute(rows: list[dict], majority: str) -> dict:
         specific = [c for c in r["governing_sops"] if c["valid"] and not standing(c)]
         return not r["similar"] and (r["no_specific_procedure"] or not specific)
 
-    def sop_hit(r, include_standing: bool) -> bool:
+    def sop_hit(r, include_standing: bool, include_linked: bool = True) -> bool:
+        linked = {s["chunk_id"] for s in r["sop_sources"] if s.get("linked_by")}
         return any(any(c["doc_id"] == d and section_matches(c["section"] or "", s) for d, s in r["golden"]["sops"])
-                   for c in all_citations(r) if include_standing or not standing(c))
+                   for c in all_citations(r)
+                   if (include_standing or not standing(c)) and (include_linked or c.get("chunk_id") not in linked))
 
     labelled = [r for r in drafted if r["golden"]["category_6m"]]
     classes = sorted({r["golden"]["category_6m"] for r in labelled})
@@ -213,8 +220,11 @@ def compute(rows: list[dict], majority: str) -> dict:
     return {
         "similar_case_precision_at_3": round(sum(p_at_3) / len(p_at_3), 3) if p_at_3 else None,
         "novel_case_abstains": ratio(sum(novel_ok(r) for r in novel), len(novel)),
+        "novel_with_possible_match": sum(bool(r.get("possible")) for r in novel),
         "recurrence_detected_vs_history": ratio(sum(bool(r["recurrence_prior_ids"]) == r["truth_recurrent"]
                                                     for r in rows), len(rows)),
+        "possible_recurrence_flagged": ratio(sum(bool(r["recurrence_prior_ids"] or r.get("possible_recurrence_ids"))
+                                                 for r in recurrent), len(recurrent)),
         "recurrence_rule_applied": ratio(sum(sev.get(r["severity_suggested"] or "Minor", 0) >= 1
                                              for r in recurrent), len(recurrent)),
         "category_6m_macro_f1": macro_f1([(r["category_6m"], r["golden"]["category_6m"]) for r in labelled], classes),
@@ -225,7 +235,8 @@ def compute(rows: list[dict], majority: str) -> dict:
         "severity_below_label": sum(sev[r["severity_suggested"]] < sev[r["golden"]["severity"]] for r in drafted),
         "unsupported_claim_rate": ratio(sum(not ok for ok in verified), len(verified)),
         "governing_sop_hit": ratio(sum(sop_hit(r, True) for r in with_sops), len(with_sops)),
-        "governing_sop_hit_search_only": ratio(sum(sop_hit(r, False) for r in with_sops), len(with_sops)),
+        "governing_sop_hit_without_standing": ratio(sum(sop_hit(r, False) for r in with_sops), len(with_sops)),
+        "governing_sop_hit_search_only": ratio(sum(sop_hit(r, False, False) for r in with_sops), len(with_sops)),
         "capa_retraining_flags": sum(bool(r["capa_flags"]) for r in rows),
         "schema_valid_after_one_retry": ratio(len(drafted), len(rows)),
         "near_context_limit": sum(bool(r.get("llm_stats", {}).get("near_context_limit")) for r in rows),

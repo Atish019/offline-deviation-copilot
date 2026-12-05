@@ -18,7 +18,7 @@ import streamlit as st  # noqa: E402
 from app import config, index, model_manager  # noqa: E402
 from app.audit import AuditLog  # noqa: E402
 from app.copilot import PROMPT_VERSION as DEV_PROMPT, investigate, to_markdown  # noqa: E402
-from app.deviations import governing_retriever, history_retriever, load_new_cases, record_text  # noqa: E402
+from app.deviations import governing_retriever, history_retriever, load_all_new_cases, record_text  # noqa: E402
 from app.qa import PROMPT_VERSION as QA_PROMPT, answer_question  # noqa: E402
 from app.retrieve import Retriever  # noqa: E402
 from app.review import MEANINGS, sign_review  # noqa: E402
@@ -63,7 +63,7 @@ tab_dev, tab_qa, tab_audit, tab_sys = st.tabs(["Deviation co-pilot", "SOP Q&A", 
 
 # ---------- deviation co-pilot ----------
 with tab_dev:
-    cases = {c["id"]: c for c in load_new_cases() + load_new_cases(holdout=True)}
+    cases = {c["id"]: c for c in load_all_new_cases()}
     case_id = st.selectbox("New deviation", list(cases), format_func=lambda i: f"{i}: {cases[i]['title']}")
     case = cases[case_id]
     with st.expander("Deviation record (C0)", expanded=True):
@@ -85,7 +85,8 @@ with tab_dev:
         else:
             c1, c2, c3 = st.columns(3)
             c1.metric("Similar past deviations", len(ctx.similar))
-            c2.metric("Recurrence (12 months)", "Yes" if ctx.prior_in_window else "No")
+            c2.metric("Recurrence (12 months)",
+                      "Yes" if ctx.prior_in_window else ("Possible" if ctx.possible_in_window else "No"))
             c3.metric("Severity suggestion", r.severity_suggested)
             if r.severity_note:
                 st.info(r.severity_note)
@@ -98,6 +99,16 @@ with tab_dev:
                                "similarity": round(h.rerank, 3),
                                "within 12 months": h.chunk.doc_id in ctx.prior_in_window} for h in ctx.similar],
                              hide_index=True, width="stretch")
+            elif ctx.possible:
+                st.write("No closely similar past deviation found. Possible matches, for you to confirm or reject:")
+                st.dataframe([{"id": h.chunk.doc_id, "date": h.chunk.effective_date, "title": h.chunk.title,
+                               "similarity": round(h.rerank, 3),
+                               "within 12 months": h.chunk.doc_id in ctx.possible_in_window} for h in ctx.possible],
+                             hide_index=True, width="stretch")
+                if ctx.possible_in_window:
+                    st.warning(f"If you confirm {', '.join(ctx.possible_in_window)} as the same failure mode, "
+                               "SOP-QA-001 6.6 makes this deviation at least Major and a CAPA mandatory. "
+                               "The software has not raised the severity.")
             else:
                 st.write("No closely similar past deviation found.")
 
@@ -117,6 +128,9 @@ with tab_dev:
                     for e in h.evidence:
                         st.caption(f"{'✅' if e['valid'] else '❌'} {e['label'] or e['source']}: “{e['quote']}”")
 
+            if r.category_precedent_note:
+                st.warning(r.category_precedent_note)
+
             st.subheader("CAPA ideas")
             for cp in r.capa_ideas:
                 st.markdown(f"- **{cp.type}** (hypothesis {cp.addresses_hypothesis}): {cp.action}")
@@ -124,8 +138,10 @@ with tab_dev:
                 st.error(f)
 
             st.subheader("Governing SOP sections")
+            linked = {h.chunk.chunk_id: h.extra["linked_by"] for h in ctx.sop_hits if h.extra.get("linked_by")}
             for c in (c for c in r.governing_sops if c.valid):
-                st.caption(cite_line(c))
+                st.caption(cite_line(c) + (f" · linked by QA in {', '.join(linked[c.chunk_id])}"
+                                           if c.chunk_id in linked else ""))
             if r.no_specific_procedure:
                 st.warning("No plant SOP section specific to this activity was found: possible procedure gap "
                            "for the investigator to assess.")

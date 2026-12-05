@@ -1,6 +1,6 @@
 {
   "method": "threshold chosen on hand-written rewrites of history records (source record excluded); history leave-one-out reported for comparison",
-  "created": "2026-12-04T20:57:20+00:00",
+  "created": "2026-12-05T04:39:06+00:00",
   "index_version": "78c4e98a28f8",
   "rule": "max recall subject to precision >= 0.8, on the rewrites",
   "chosen": {
@@ -14,6 +14,13 @@
     "precision": 0.667,
     "recall": 1.0,
     "f1": 0.8
+  },
+  "possible_rule": "highest threshold below the chosen one with recall >= 0.9, on the rewrites",
+  "possible": {
+    "threshold": 0.5,
+    "precision": 0.677,
+    "recall": 0.926,
+    "f1": 0.783
   },
   "rewrites": {
     "queries": 28,

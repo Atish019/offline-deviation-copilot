@@ -12,7 +12,7 @@ import argparse
 from app import config
 from app.audit import AuditLog
 from app.copilot import investigate, to_json, to_markdown
-from app.deviations import governing_retriever, history_retriever, load_history, load_new_cases
+from app.deviations import governing_retriever, history_retriever, load_all_new_cases, load_history
 
 OUTCOME_FIELDS = ("closure_date", "status", "category_6m", "root_cause", "severity", "capa", "linked_sop",
                   "recurrence_of")
@@ -30,7 +30,7 @@ def main() -> None:
         rec = next(r for r in load_history() if r["id"] == args.replay)
         case = {k: v for k, v in rec.items() if k not in OUTCOME_FIELDS}
     else:
-        case = next(c for c in load_new_cases() + load_new_cases(holdout=True) if c["id"] == args.case_id)
+        case = next(c for c in load_all_new_cases() if c["id"] == args.case_id)
 
     r = investigate(case, governing_retriever(), history_retriever(), AuditLog(config.AUDIT_DB), model=args.model)
     if args.json:

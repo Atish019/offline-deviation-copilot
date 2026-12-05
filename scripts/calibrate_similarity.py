@@ -12,7 +12,9 @@ Two query sets, both scored against the closed history:
 The new cases and the holdout cases (the test sets) are not touched.
 
 Selection rule (unchanged from v1): the highest-recall threshold whose precision is at least
-MIN_PRECISION. Recall comes first because a missed recurrence understates severity
+MIN_PRECISION. A second, lower "possible match" threshold (Change 5) is the highest one that keeps
+recall >= POSSIBLE_RECALL on the rewrites; possible matches are shown only when no case reaches
+the first threshold, and never raise severity in code. Recall comes first because a missed recurrence understates severity
 (SOP-QA-001 6.6), while a false match is shown to the investigator, who can dismiss it.
 
 Run:  python -m scripts.calibrate_similarity
@@ -29,6 +31,7 @@ from app.deviations import HISTORY_PATH, event_text, history_retriever
 OUT = config.PROJECT_ROOT / "eval" / "calibration_similarity.json"
 REWRITES = config.DATA_DIR / "deviations" / "calibration_rewrites.jsonl"
 MIN_PRECISION = 0.80
+POSSIBLE_RECALL = 0.90
 GRID = [round(x * 0.05, 2) for x in range(1, 18)] + [round(0.90 + x * 0.01, 2) for x in range(10)]
 
 
@@ -68,6 +71,8 @@ def main() -> None:
     eligible = [x for x in rw_rows if x["precision"] >= MIN_PRECISION]
     best = max(eligible, key=lambda x: (x["recall"], x["precision"]))
     at_best_loo = next(x for x in loo_rows if x["threshold"] == best["threshold"])
+    possible = max((x for x in rw_rows if x["recall"] >= POSSIBLE_RECALL and x["threshold"] < best["threshold"]),
+                   key=lambda x: x["threshold"])
     result = {
         "method": "threshold chosen on hand-written rewrites of history records (source record excluded); "
                   "history leave-one-out reported for comparison",
@@ -75,13 +80,15 @@ def main() -> None:
         "index_version": retriever.index_version,
         "rule": f"max recall subject to precision >= {MIN_PRECISION}, on the rewrites",
         "chosen": best, "history_loo_at_chosen": at_best_loo,
+        "possible_rule": f"highest threshold below the chosen one with recall >= {POSSIBLE_RECALL}, on the rewrites",
+        "possible": possible,
         "rewrites": {"queries": len(rewrites), "scored_pairs": len(rw_pairs), "positive_pairs": rw_pos, "grid": rw_rows},
         "history_loo": {"queries": len(raw), "scored_pairs": len(loo_pairs), "positive_pairs": loo_pos, "grid": loo_rows},
     }
     OUT.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print("  t      rewrites P / R       history-LOO P / R")
     for a, b in zip(rw_rows, loo_rows):
-        mark = "  <- chosen" if a is best else ""
+        mark = "  <- chosen" if a is best else ("  <- possible" if a is possible else "")
         print(f"  {a['threshold']:.2f}   {a['precision']:.3f} / {a['recall']:.3f}      {b['precision']:.3f} / {b['recall']:.3f}{mark}")
     print(f"-> {OUT.relative_to(config.PROJECT_ROOT)}")
 

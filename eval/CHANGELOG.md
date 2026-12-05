@@ -159,3 +159,75 @@ statement, NEW-017 quote from a source that did not exist). On the stored Q&A ba
 Expected to remain after the change, stated in advance: NEW-017 recurrence (0.63 < 0.75) and
 NEW-018 / foreign-particle matching (0.16), where the cross-encoder does not equate "metal
 fragment in wet mass" with "foreign particle in granules".
+
+## Run 4: after Change 4 (prompt `deviation_v2-59918a9c5e`), 2026-12-05
+
+Runs: `eval/runs/20261205T032206Z_deviations_qwen35-9b`, `…035235Z_deviations_qwen35-4b`,
+`…040124Z_baseline` (Q&A: all criteria PASS on main and holdout).
+
+| Gate | 9B main | 9B holdout | 4B main | 4B holdout |
+|---|---|---|---|---|
+| similar_case_precision_at_3 (≥ 0.70) | 0.824 | **0.476** | 0.824 | **0.476** |
+| novel_case_abstains (= 1.00) | 1.0 | 1.0 | 1.0 | 1.0 |
+| recurrence_rule_applied (≥ 0.80) | 1.0 | 1.0 | 0.929 | 1.0 |
+| unsupported_claim_rate (≤ 0.05) | 0.031 | 0.036 | **0.083** | 0.036 |
+| governing_sop_hit (≥ 0.80) | 0.882 | **0.571** | **0.765** | **0.714** |
+| schema_valid_after_one_retry (= 1.00) | 1.0 | 1.0 | 1.0 | 1.0 |
+
+The holdout (written and frozen before Change 4, but committed in the same commit as Change 4,
+so git alone does not show the order; `eval/frozen_sha256.txt` was written first) is the honest
+generalisation result for Change 4. The similar-case and search results are identical for both
+models because retrieval runs before the model.
+
+Every case was read before any change, and the retrieval scores before the thresholds were
+dumped. Root causes:
+
+| Finding | Cases | Cause |
+|---|---|---|
+| True similar cases not shown | HD-004 (0.59), HD-005 (0.48–0.53), HD-008 (2nd–4th true match 0.53–0.67), NEW-017 (0.58–0.63) | **Threshold.** The fixed 0.75 cut-off, chosen on the rewrites, does not carry over to the holdout's wording: the rewrites were easier. The ranking is mostly right (rewrites: top-1 correct 27/28). Rejected after testing on the rewrites: reranking against the history's event text only (no root cause/CAPA) lowered recall at every threshold. |
+| Wrong similar case ranked first | HD-002: clean-hold record 0.865, true PM-overdue records 0.58 and 0.40 | **Ranking.** "Press used nine days after planned maintenance date" reads to the cross-encoder like "equipment used after clean hold time expired". No fix found that is not tuning on this case. |
+| Governing section missing | HD-001: SOP-QA-040 6.2 ("Shared or generic log-ins are prohibited") scored 0.027, under the 0.10 evidence floor. HD-002: SOP-ENG-021 6.5 not among the candidates | **Search.** The cross-encoder misses requirement text worded unlike the event. QA's own `linked_sop` on the similar closed cases names the right section in both. |
+| True claims dropped | 5 claims with a time of day (01:00, 07:15, 08:40, 10:00, 11:20; all in C0); 2 with source tags (P1, P2) read as numbers; NEW-018 "batch … is ON HOLD" (support 0.31 against a quote without the batch number) | **Checker.** Dates are checked against the cited record, times were not; tags are not values; the support check did not see the record header that the number check already uses. |
+| Correct drops | NEW-004 "48 h", NEW-012 "24 h" (uncited SOP values); NEW-014 (4B) invented quote; HD-002 (4B) "Description:" prefixed to a mid-text sentence; HD-005 (9B) table cells reordered in the quote; HD-004 hypothesis without evidence; several "12 months" not in the quote | **Model.** The verifier did its job. |
+| 6M differs from QA's category for the shown similar cases | HD-006 (both models: Machine vs Method, both similar cases Method), NEW-002 (9B) | **Prompt/design.** R0 lists the similar cases' severity but not their category. HD-005 (Machine vs Mother Nature) follows from the missed similar cases. |
+| Foreign matter suggested Major, label Critical | NEW-018, HD-004 | HD-004: the Critical precedent DEV-2025-031 (0.59) was not shown. NEW-018: no precedent found (0.16). A "foreign matter is Critical" prompt rule would be tuning on these two cases, so it is not added. |
+| NEW-013 suggested Major, label Minor | NEW-013 (9B, 4B) | QA classified the two similar cases differently (DEV-2025-036 Minor, DEV-2025-043 Major); SOP-QA-001 6.3: "When in doubt, the higher classification is applied". Over-classification is reported, not changed. |
+
+**Holdout spent.** The diagnosis above read the holdout's results, so holdout-1 is no longer
+independent for the next change. Before any code for Change 5, a second holdout was written and
+frozen (`data/deviations/new_cases_holdout2.jsonl`, `eval/golden_deviations_holdout2.jsonl`,
+hashes in `eval/frozen_sha256.txt`) and committed on its own: 8 cases, six of them patterns not
+in any earlier test set (over-lubrication, dirty hold, filter sleeve, late e-signature, damp
+granules, colour variation), a novel case (contractor in outdoor shoes, no plant gowning SOP),
+a Critical case (rejected excipient lot charged) and two Minor cases outside the recurrence
+window.
+
+## Change 5: possible matches, sections QA linked, verifier, category note, 2026-12-05
+
+Prompt `deviation_v3-bd5c516805`. Holdout-2 was committed before this code. Every change below
+was decided on development data (rewrites, history, main set) or on the seen holdout-1, never on
+holdout-2.
+
+| Change | Evidence, gathered without holdout-2 |
+|---|---|
+| **Possible matches.** When no past case reaches 0.75, cases scoring 0.50–0.75 are shown as "possible matches, to confirm or reject" (P1… in the prompt, flagged in R0, the draft and the UI). They are shown only: no recurrence floor, no linked sections, no CAPA rule. R0 states that if QA confirms one within 12 months, SOP-QA-001 6.6 makes the deviation at least Major | `scripts/calibrate_similarity.py`, new rule "highest threshold with recall ≥ 0.90 on the rewrites": 0.50 (recall 0.926, precision 0.677). "Only when none is confirmed": on the main set, possible matches beside a confirmed one were wrong in 4 of 5 cases. On the seen sets this shows DEV-2025-031 (Critical) for HD-004, two of the four true matches for HD-005, and two of three for NEW-017; it also shows a wrong possible match for the novel NEW-016 (clean hold, 0.72), counted by the new report metric `novel_with_possible_match` |
+| **Sections QA linked.** The SOP sections that QA linked when it closed a confirmed similar case are added to the sources, marked "linked by QA in DEV-…", if the search did not find them | Rewrites (gold = the source record's `linked_sop`, standing sections excluded): search alone 20/28, search plus linked sections of confirmed matches 27/28. HD-001 now gets SOP-QA-040 6.2. Cost: a wrong confirmed match brings a wrong section (HD-002, NEW-014: SOP-ENG-020 6.3); the model and the investigator see the "linked by" origin. `governing_sop_hit_search_only` now excludes these sections; `governing_sop_hit_without_standing` counts them |
+| **Times of day** are checked against the cited record, like dates; a wrong time is still caught; a colon after a time is punctuation ("at 03:15: RH 55%"), seconds are not a time | Unit tests. All 5 dropped times (01:00, 07:15, 08:40, 10:00, 11:20) are in their C0 records |
+| **Source tags** (C0, P1, S12, R0) in a statement are not values | Unit test: "P1 recorded a 7 mm fragment" still counts 7 |
+| **Support check** scores the claim twice, as written and without its identifiers and the cited record's area and product (already verified by the number check), and keeps the higher score | Cross-encoder on NEW-018's true claim: 0.31 → 0.86. Four false claims about the same batch ("released to the market", "rejected and destroyed", "RMG-02 remained in use", "passed all release tests") stay below 0.08 both ways. **Rejected after the same test:** adding the record's field line to the quote raised the true claim to 0.99 but also the false ones to 0.66–0.96. Scoring only the stripped claim was also rejected: claims that only restate record fields ("The product was X, batch Y") fell below 0.5 |
+| **Category in R0** for every shown case, and a category note when every shown case has one QA category and the draft gives another (the model's answer is kept, not overridden) | Unit tests. HD-006 (both models) and NEW-002 (9B) gave a category different from both QA-categorised similar cases |
+| Holdout-2 loader and eval `--set main|holdout|holdout2|all` (default all); `possible_recurrence_flagged` reported beside `recurrence_detected_vs_history` | P@3 now counts what is shown, possible matches included, right or wrong |
+
+**Re-checking stored outputs (no model call).** Run 4's drafts with run 4's sources and the new
+checker (support re-scored by the cross-encoder): 9B unsupported items main 4/130 → 2/130,
+holdout 2/55 → 1/55; 4B main 11/132 → 9/132, holdout 2/56 → 1/56. Six claims flip to
+supported and none to dropped; each was read against its record and is true (NEW-011, NEW-018,
+HD-003 for 9B; NEW-004, NEW-006, HD-001 for 4B). Stored Q&A baseline: 0 of 89 claims change
+(the Q&A support path is unchanged).
+
+Expected to remain, stated before the run:
+- HD-002: the wrong case (clean hold, 0.865) is a confirmed match, so the true PM-overdue cases are not shown.
+- NEW-018: the true match scores 0.16.
+- Support check misses kept as drops: NEW-008 4B ("lasted for 30 minutes starting at 16:00", 0.38), NEW-012 4B ("P1 and P2 were classified as Major", 0.02).
+- 4B's own errors (uncited "48 hours" and "12 months", an invented quote), so 4B may still fail `unsupported_claim_rate`; 9B stays the default.
+- NEW-016 now shows a wrong possible match. It is flagged as possible, and nothing follows from it automatically.
