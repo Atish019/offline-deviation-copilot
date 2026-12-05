@@ -208,16 +208,44 @@ The index contains 233 chunks (228 from effective documents) and the 100 closed 
 
 ## 6. Running the system
 
-**Prerequisites:** macOS on Apple Silicon (tested on an M5 with 16 GB), and the project folder
-including `models/`, `wheels/` and `python/`. No step below requires network access.
+**Prerequisites:** macOS on Apple Silicon (tested on an M5 with 16 GB),
+[uv](https://docs.astral.sh/uv/) and [Ollama 0.40.21](https://ollama.com/download).
+
+The repository does not contain the model weights (about 13 GB), the Python interpreter or the
+wheel cache. They are downloaded once, on a connected machine, into the project folder. After
+that the folder is self-contained and can be copied to an air-gapped machine.
+
+**One-time setup (internet required):**
+
+```bash
+cd deviation-copilot
+source scripts/env.sh
+export HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0     # only for this download step
+
+uv python install 3.12                             # into ./python
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install -r requirements.lock
+uvx pip download -r requirements.lock -d wheels    # wheels for offline reinstalls
+
+scripts/start_ollama.sh                            # stores models in ./models/ollama
+ollama pull qwen3.5:9b && ollama pull qwen3.5:4b && ollama pull qwen3-embedding:0.6b
+hf download BAAI/bge-reranker-v2-m3 config.json model.safetensors sentencepiece.bpe.model \
+   special_tokens_map.json tokenizer.json tokenizer_config.json \
+   --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --local-dir models/reranker/bge-reranker-v2-m3
+```
+
+Model digests can be compared with [`bom.json`](bom.json).
+
+**Running offline:** no step below needs network access.
 
 ```bash
 cd deviation-copilot
 source scripts/env.sh                      # project-local models, caches and Python; offline flags
 
-# Python environment from the bundled wheels
-uv venv --offline --python 3.12 .venv && source .venv/bin/activate
-uv pip install --offline --no-index --find-links wheels -r requirements.lock
+source .venv/bin/activate
+# on a new machine, rebuild the environment from the bundled wheels instead:
+#   uv venv --offline --python 3.12 .venv && source .venv/bin/activate
+#   uv pip install --offline --no-index --find-links wheels -r requirements.lock
 
 scripts/start_ollama.sh                    # Ollama with models from ./models/ollama, one at a time
 python -m scripts.check_setup              # verifies models and sequential loading

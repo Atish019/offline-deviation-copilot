@@ -35,6 +35,9 @@ MODEL_INFO = {
 }
 
 
+RERANKER_SOURCE = "BAAI/bge-reranker-v2-m3 @ 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e (Apache-2.0)"
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -80,8 +83,8 @@ def main() -> None:
     rr_dir = Path(config.RERANK_MODEL)
     models.append({"name": rr_dir.name, "role": "reranker and claim-support check", "licence": "Apache-2.0",
                    "runtime": "sentence-transformers (local folder, loaded offline)",
-                   "source": (rr_dir / "SOURCE.txt").read_text().strip(),
-                   "files": {f.name: sha256(f) for f in sorted(rr_dir.iterdir()) if f.is_file()}})
+                   "source": RERANKER_SOURCE,
+                   "files": {f.name: sha256(f) for f in sorted(rr_dir.iterdir()) if f.is_file() and f.name != "SOURCE.txt"}})
 
     packages = sorted(({"name": d.metadata["Name"], "version": d.version, "licence": package_licence(d)}
                        for d in metadata.distributions()), key=lambda p: p["name"].lower())
