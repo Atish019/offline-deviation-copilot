@@ -6,7 +6,7 @@ Work is split into stages so that only one model is in memory at a time:
 A batch of queries (the evaluation) goes through each stage once, so every model is
 loaded once per batch instead of once per question.
 
-Only chunks of EFFECTIVE documents are searchable. Superseded versions stay in the
+Only chunks of effective documents are searchable. Superseded versions stay in the
 index for traceability but are never returned.
 """
 

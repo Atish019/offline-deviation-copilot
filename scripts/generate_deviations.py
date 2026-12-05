@@ -8,7 +8,7 @@ Design:
   so similar-case retrieval has real signal to find.
 - 82 records are one-off events drawn from a scenario pool, including deliberate
   distractors (same symptom, different cause/equipment) so retrieval can't win on keywords.
-- Each record carries an `_eval` block (pattern + scenario) used ONLY for scoring.
+- Each record carries an `_eval` block (pattern + scenario) used only for scoring.
   The indexer must exclude every field starting with "_".
 
 Run:  python -m scripts.generate_deviations

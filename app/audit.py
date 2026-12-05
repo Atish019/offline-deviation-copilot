@@ -4,7 +4,7 @@ Each entry stores the SHA-256 of the previous entry, so changing or removing any
 entry breaks the chain from that point on, and verify() reports where. SQLite triggers
 refuse UPDATE and DELETE through normal access.
 
-Limit, stated plainly: someone with write access to the file could rebuild the whole
+Limitation: someone with write access to the file could rebuild the whole
 chain. A production system anchors the latest hash outside the file (a signed report,
 a WORM store); here the evaluation report prints the head hash for that purpose.
 """

@@ -49,7 +49,7 @@ import yaml
 from app import config, model_manager
 from app.audit import AuditLog
 from app.chunking import section_matches
-from app.copilot import PROMPT_VERSION, SEVERITY_ORDER, SIX_M, audit_payload, build_contexts, draft_batch
+from app.copilot import PROMPT_VERSION, SEVERITY_ORDER, audit_payload, build_contexts, draft_batch
 from app.deviations import HISTORY_PATH, days_between, governing_retriever, history_retriever, load_new_cases
 
 ROOT = config.PROJECT_ROOT

@@ -1,8 +1,8 @@
-"""Does the governing-SOP search find the section a deviation broke? Checked on the HISTORY only.
+"""Does the governing-SOP search find the section a deviation broke? Checked on the history only.
 
 Each closed deviation's event text is the query (as a new case would be written); its
 `linked_sop` sections, recorded by QA at closure, are the gold. Compared: searching all
-effective sections (as in Phase 3 v1) vs. only sections that set requirements
+effective sections vs. only sections that set requirements
 (app.deviations.governing_retriever). Development data only; the new cases are not used.
 
 Run:  python -m scripts.check_governing_retrieval

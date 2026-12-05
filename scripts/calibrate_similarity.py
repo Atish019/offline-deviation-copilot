@@ -1,4 +1,4 @@
-"""Choose the "similar past deviation" threshold on DEVELOPMENT data only.
+"""Choose the "similar past deviation" thresholds on development data only.
 
 Two query sets, both scored against the closed history:
 - rewrites (data/deviations/calibration_rewrites.jsonl): one history record per recurring
@@ -7,15 +7,14 @@ Two query sets, both scored against the closed history:
   the set the threshold is chosen on: new deviations are written by people, not by the
   history's template.
 - history leave-one-out: each closed deviation's event text against the rest. Reported for
-  comparison. The history is template-generated, so here true matches score near 1.0;
-  a threshold chosen on it alone (0.90 in v1) missed hand-written recurrences.
+  comparison. The history is template-generated, so true matches score near 1.0 and a
+  threshold chosen on it alone misses hand-written recurrences.
 The new cases and the holdout cases (the test sets) are not touched.
 
-Selection rule (unchanged from v1): the highest-recall threshold whose precision is at least
-MIN_PRECISION. A second, lower "possible match" threshold (Change 5) is the highest one that keeps
-recall >= POSSIBLE_RECALL on the rewrites; possible matches are shown only when no case reaches
-the first threshold, and never raise severity in code. Recall comes first because a missed recurrence understates severity
-(SOP-QA-001 6.6), while a false match is shown to the investigator, who can dismiss it.
+Selection rules: "similar" is the highest-recall threshold with precision >= MIN_PRECISION;
+"possible match" is the highest threshold that keeps recall >= POSSIBLE_RECALL. Recall comes first
+because a missed recurrence understates severity (SOP-QA-001 6.6), while a false match is shown
+to the investigator, who can dismiss it.
 
 Run:  python -m scripts.calibrate_similarity
 """

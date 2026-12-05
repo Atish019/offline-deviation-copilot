@@ -2,7 +2,7 @@
 
 For a new deviation:
   1. retrieve the governing SOP sections and similar closed deviations (one model at a time);
-  2. apply the recurrence rule of SOP-QA-001 6.6 IN CODE (not by the model);
+  2. apply the recurrence rule of SOP-QA-001 6.6 in code, not by the model;
   3. ask the LLM for a structured draft: factual summary, 6M / 5-Why root-cause hypotheses,
      CAPA ideas, a severity suggestion, governing SOP sections - every statement cited;
   4. verify every quote, check summary claims for support, enforce the severity floor and
@@ -228,11 +228,10 @@ def _within_window(hits: list[Hit], case: dict) -> list[str]:
 
 
 def _linked(sop_retriever, shown: list[Hit], already: set[str]) -> list[Hit]:
-    """SOP sections QA linked when it closed the confirmed similar cases, if the search did not find them.
+    """SOP sections QA linked when it closed the confirmed similar cases, if the search missed them.
 
-    The cross-encoder can miss a requirement worded unlike the event (HD-001: "Shared or generic
-    log-ins are prohibited" scored 0.027); QA's own link on the similar case names it. The
-    sections given for every deviation are added separately and are not repeated here.
+    The cross-encoder can miss a requirement worded unlike the event; QA's link on the similar case
+    usually names it. Standing sections are added separately.
     """
     always = set(config.STANDING_SECTIONS + config.RECURRENCE_SECTIONS)
     found: dict[str, Hit] = {}
@@ -410,11 +409,9 @@ _IDENT = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b")
 
 
 def support_query(statement: str, checked: list, sources: dict[str, Hit]) -> str:
-    """The claim as the support check reads it: without identifiers (batch, equipment) and without
-    the area and product of the cited records. The number check has already verified those against
-    the cited record; left in, the cross-encoder scored "Batch PCM-500-26802 for Paracetamol 500 mg
-    tablets is ON HOLD" 0.31 against the true quote "Batch ON HOLD". (Adding the record's field line
-    to the quote instead was tried and rejected: false claims about the batch then scored above 0.9.)"""
+    """The claim as the support check sees it: identifiers and the cited records' area and product
+    removed. The number check has already verified those, and left in they drag down the
+    cross-encoder score of true claims."""
     text = statement
     phrases = [p for h in _cited(checked, sources) if h.chunk.doc_type == "deviation" for p in record_phrases(h.chunk.text)]
     for phrase in sorted(phrases, key=len, reverse=True):
@@ -423,11 +420,8 @@ def support_query(statement: str, checked: list, sources: dict[str, Hit]) -> str
 
 
 def _support_pairs(draft: DeviationDraft, sources: dict[str, Hit]) -> list[tuple[str, tuple[str, str]]]:
-    """(key, (claim text, verified quotes)) for every summary claim and the rationale, twice: as written
-    (key) and without its verified identifiers and record fields (key + "~stripped"). The support score is
-    the higher of the two: a claim that only restates record fields ("The product was X, batch Y") has
-    nothing left once they are removed, and a claim that adds a true batch number to a short quote scores
-    low as written. False claims about the batch scored below 0.08 both ways (eval/CHANGELOG.md, change 5)."""
+    """(key, (claim, verified quotes)) for each summary claim and the rationale, twice: as written and
+    with verified identifiers and record fields removed (key + "~stripped"). The higher score is used."""
     pairs = []
     claims = [(f"summary:{i}", c) for i, c in enumerate(draft.summary)] + [("rationale", draft.severity_rationale)]
     for key, cl in claims:

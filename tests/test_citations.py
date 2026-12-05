@@ -149,7 +149,7 @@ def test_rrf_rewards_agreement():
 def test_identifiers_must_be_in_the_cited_record_values_in_the_quote():
     record = "Batch: MET-500-26496. Description: RH reached 53% at 06:15 on DH-02."
     quote = ["RH reached 53% at 06:15"]
-    # Change 5: a time of day is checked against the cited record, like a date (test_verifier_v3).
+    # a time of day is checked against the cited record, like a date
     assert claim_numbers("During batch MET-500-26496, RH reached 53% at 06:15.") == ["53"]
     assert numbers_supported("During batch MET-500-26496, RH reached 53% at 06:15.", quote, [record])
     assert not numbers_supported("During batch MET-500-26999, RH reached 53% at 06:15.", quote, [record])

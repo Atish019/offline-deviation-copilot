@@ -1,6 +1,6 @@
-"""Sanity-check the golden sets against the corpus BEFORE any model is evaluated.
+"""Sanity-check the golden sets against the corpus before any model is evaluated.
 
-- Every answerable SOP question: the gold section exists in an EFFECTIVE document and
+- Every answerable SOP question: the gold section exists in an effective document and
   contains each required fact (so the test is fair).
 - Version traps: the forbidden value really is in the superseded / older text.
 - Golden deviations: every referenced SOP section exists.
